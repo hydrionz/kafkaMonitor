@@ -1,0 +1,11 @@
+[package]
+name = "km-codec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+km-core = { workspace = true }
+serde_json = { workspace = true }
+quick-xml = { workspace = true }
