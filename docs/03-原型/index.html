@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kafka Monitor · 交互原型（框架无关先行版）</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <div id="app">
+    <header id="titlebar">
+      <div class="brand">
+        <span class="brand-logo" aria-hidden="true">K</span>
+        <span class="brand-name">Kafka Monitor</span>
+        <span class="brand-sub">Kafka 开发调试客户端</span>
+      </div>
+      <div class="titlebar-right">
+        <span class="chip chip-proto">交互原型 · 框架无关先行版 · 模拟数据</span>
+      </div>
+    </header>
+
+    <div id="toolbar"></div>
+
+    <div id="main">
+      <aside id="sidebar" aria-label="Clusters 树">
+        <div class="sidebar-head">
+          <span class="sidebar-title">Clusters</span>
+          <span class="sidebar-hint">右键节点查看菜单</span>
+        </div>
+        <div id="tree" role="tree" aria-label="连接与资源树"></div>
+        <div id="sidebar-resizer" title="拖动调整宽度"></div>
+      </aside>
+      <section id="workspace-wrap">
+        <div id="tabbar" role="tablist" aria-label="工作区标签页"></div>
+        <main id="workspace" aria-live="polite"></main>
+      </section>
+    </div>
+
+    <footer id="statusbar"></footer>
+  </div>
+
+  <div id="toasts" aria-live="polite"></div>
+  <div id="modal-root"></div>
+  <div id="ctx-menu" class="ctx-menu" hidden></div>
+
+  <noscript>
+    <div style="padding:24px;font-family:sans-serif">本原型需要启用 JavaScript 才能交互，请使用支持 JavaScript 的浏览器打开 index.html。</div>
+  </noscript>
+
+  <script src="assets/mock-data.js"></script>
+  <script src="assets/mock-api.js"></script>
+  <script src="assets/ui-core.js"></script>
+  <script src="assets/ui-data.js"></script>
+  <script src="assets/ui-browse.js"></script>
+  <script src="assets/ui-groups.js"></script>
+  <script src="assets/ui-dialogs.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

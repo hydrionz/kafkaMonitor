@@ -1,0 +1,172 @@
+name: CI
+
+# 三平台构建 / Tauri 打包 + 轻量质量门禁。
+# 远端仓库建立前仅本地就绪；版本与依赖依据 docs/04-W0技术验证报告.md 与 docs/05-开发与构建指南.md。
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  # CI 上关闭增量编译：减小 target 缓存体积（openSSL/librdkafka 静态库体积大，缓存配额 10 GB/仓库）
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  lint-test:
+    # 质量门禁只跑 Ubuntu：clippy / test 会触发原生库编译，三平台各跑一遍性价比低
+    name: lint & test (ubuntu-22.04)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file pkg-config cmake perl \
+            libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libxdo-dev libdbus-1-dev
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.101.0
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: lint-test
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # tauri-build 需要 frontendDist(../dist) 存在，先构建前端
+      - name: Frontend install & build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      - name: Clippy
+        run: cargo clippy --workspace -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --workspace
+
+  bundle:
+    name: bundle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: windows-x64
+            tauri_args: ""
+            bundles: |
+              target/release/bundle/msi/*.msi
+              target/release/bundle/nsis/*.exe
+          - os: macos-14
+            artifact: macos-universal
+            tauri_args: --target universal-apple-darwin
+            bundles: |
+              target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - os: ubuntu-22.04
+            artifact: linux-x64
+            tauri_args: ""
+            bundles: |
+              target/release/bundle/deb/*.deb
+              target/release/bundle/rpm/*.rpm
+              target/release/bundle/appimage/*.AppImage
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential curl wget file pkg-config cmake perl \
+            libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+            librsvg2-dev patchelf libxdo-dev libdbus-1-dev
+
+      - name: Configure native build tools (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # rdkafka/OpenSSL 需要原生 CMake + NASM + Strawberry Perl；
+          # Git 自带 MSYS perl 在 PATH 上且缺 Locale::Maketext::Simple，会让 OpenSSL Configure 失败（W0 实测）
+          $perlDir = 'C:\Strawberry\perl\bin'
+          if (-not (Test-Path "$perlDir\perl.exe")) {
+            throw "Strawberry Perl not found at $perlDir; adjust the path or install it before building rdkafka"
+          }
+          foreach ($dir in @($perlDir, 'C:\Program Files\NASM', 'C:\Program Files\CMake\bin')) {
+            if (Test-Path $dir) { $dir | Out-File -FilePath $env:GITHUB_PATH -Append }
+          }
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      # rustc >= 1.97 是 Tauri 2 依赖图（cargo-platform 0.3.5）的硬下限；固定为 W0 验证过的 1.101.0，避免 stable 更新使缓存整体失效
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.101.0
+
+      - name: Add macOS universal targets
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: bundle-${{ matrix.os }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Print toolchain versions
+        shell: bash
+        run: |
+          rustc --version; cargo --version; node --version; pnpm --version
+          cmake --version | head -1
+          perl -v | head -2
+          if command -v nasm >/dev/null 2>&1; then nasm -v; fi
+
+      - name: Frontend install & build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+
+      # 固定 tauri-cli 2.9.4，与 tauri 2.13.1 / 本机 W0 验证版本一致；
+      # rust-cache 会一并缓存 ~/.cargo/bin，同版本命中时 cargo install 直接跳过
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version 2.9.4 --locked
+
+      - name: Build Tauri bundles
+        run: cargo tauri build ${{ matrix.tauri_args }}
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: kafka-monitor-${{ matrix.artifact }}
+          path: ${{ matrix.bundles }}
+          if-no-files-found: error
+          retention-days: 14
