@@ -69,7 +69,7 @@ export function SaveMessageDialog({ data }: { data: SaveMessageRequest }) {
             }}
             placeholder="输入完整路径，如 C:\Users\me\orders.events-0-1001-value.bin"
           />
-          <span className="hint">默认文件名 &lt;topic&gt;-&lt;partition&gt;-&lt;offset&gt;-key|value.bin；请填写本机可写目录下的完整路径</span>
+          <span className="hint">默认文件名 &lt;topic&gt;-&lt;partition&gt;-&lt;offset&gt;-key|value.bin；默认目录为应用数据目录，可改为任意可写绝对路径（后端要求绝对路径）</span>
         </label>
         {error && <span className="err">{error}</span>}
       </div>

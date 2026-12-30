@@ -640,7 +640,11 @@ export function DataView({ tab, active }: ViewProps) {
       label = "Header「" + (h ? h.key : "") + "」";
       fname = topic + "-" + row.partition + "-" + row.offset + "-header-" + d.headerIndex + ".bin";
     }
-    appStore.openDialog({ kind: "saveMessage", data: { datasetId: dsId, index: d.index, field, label, defaultPath: fname } });
+    // message_save 的 path 必须为绝对路径：默认落到应用数据目录（可在对话框内改为任意可写绝对路径）
+    const baseDir = appStore.state.info?.configDir ?? "";
+    const sep = baseDir.includes("\\") ? "\\" : "/";
+    const defaultPath = baseDir ? baseDir.replace(/[\\/]+$/, "") + sep + fname : fname;
+    appStore.openDialog({ kind: "saveMessage", data: { datasetId: dsId, index: d.index, field, label, defaultPath } });
   }
 
   function detailPanel(): ReactNode {
