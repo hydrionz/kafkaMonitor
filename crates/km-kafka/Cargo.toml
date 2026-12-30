@@ -1,0 +1,13 @@
+[package]
+name = "km-kafka"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+km-core = { workspace = true }
+rdkafka = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+uuid = { workspace = true }
