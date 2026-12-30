@@ -33,7 +33,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential curl wget file pkg-config cmake perl \
+            build-essential curl wget file pkg-config cmake perl nasm \
             libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev patchelf libxdo-dev libdbus-1-dev
 
@@ -43,7 +43,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 24.11.0
           cache: pnpm
 
       - uses: dtolnay/rust-toolchain@stable
@@ -101,7 +101,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential curl wget file pkg-config cmake perl \
+            build-essential curl wget file pkg-config cmake perl nasm \
             libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
             librsvg2-dev patchelf libxdo-dev libdbus-1-dev
 
@@ -119,13 +119,19 @@ jobs:
             if (Test-Path $dir) { $dir | Out-File -FilePath $env:GITHUB_PATH -Append }
           }
 
+      - name: Ensure macOS build dependencies
+        if: runner.os == 'macOS'
+        run: |
+          command -v cmake >/dev/null || brew install cmake
+          command -v nasm >/dev/null || brew install nasm
+
       - uses: pnpm/action-setup@v4
         with:
           version: 10.22.0
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 24
+          node-version: 24.11.0
           cache: pnpm
 
       # rustc >= 1.97 是 Tauri 2 依赖图（cargo-platform 0.3.5）的硬下限；固定为 W0 验证过的 1.101.0，避免 stable 更新使缓存整体失效
