@@ -1,0 +1,32 @@
+[package]
+name = "kafka-monitor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Kafka Monitor desktop client (Tauri 2)"
+
+[lib]
+name = "kafka_monitor_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+km-core = { workspace = true }
+km-codec = { workspace = true }
+km-kafka = { workspace = true }
+km-store = { workspace = true }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+specta = { workspace = true }
+specta-typescript = "0.0.16"
+tauri-specta = { version = "=2.0.0-rc.30", features = ["derive", "typescript"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tokio = { workspace = true }
+tokio-util = { workspace = true }
+uuid = { workspace = true }
+dashmap = { workspace = true }
+tracing = { workspace = true }

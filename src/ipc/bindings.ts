@@ -7,13 +7,43 @@ import * as __TAURI_EVENT from "@tauri-apps/api/event";
 /** Commands */
 export const commands = {
 	appInfo: (options?: InvokeOptions) => __TAURI_INVOKE<AppInfo>("app_info", undefined, options),
-	/** 发出一次 `app://notice` 事件，验证 Rust → 前端的类型化事件链路。 */
-	sampleNotice: (message: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("sample_notice", { message }, options),
+	settingsGet: (options?: InvokeOptions) => __TAURI_INVOKE<Settings>("settings_get", undefined, options),
+	settingsUpdate: (patch: SettingsPatch, options?: InvokeOptions) => __TAURI_INVOKE<Settings>("settings_update", { patch }, options),
+	uiStateGet: (options?: InvokeOptions) => __TAURI_INVOKE<UiState>("ui_state_get", undefined, options),
+	uiStateSave: (state: UiState, options?: InvokeOptions) => __TAURI_INVOKE<null>("ui_state_save", { state }, options),
+	connectionsList: (options?: InvokeOptions) => __TAURI_INVOKE<ConnectionSummary[]>("connections_list", undefined, options),
+	connectionGet: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionDetail>("connection_get", { id }, options),
+	connectionSave: (draft: ConnectionDraft, secrets: SecretInput | null, options?: InvokeOptions) => __TAURI_INVOKE<ConnectionSummary>("connection_save", { draft, secrets }, options),
+	connectionDelete: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("connection_delete", { id }, options),
+	connectionTest: (draft: ConnectionDraft, secrets: SecretInput | null, jobId: string, options?: InvokeOptions) => __TAURI_INVOKE<TestResult>("connection_test", { draft, secrets, jobId }, options),
+	clusterConnect: (id: string, secrets: SecretInput | null, options?: InvokeOptions) => __TAURI_INVOKE<ClusterInfo>("cluster_connect", { id, secrets }, options),
+	clusterDisconnect: (id: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("cluster_disconnect", { id }, options),
+	clusterBrokers: (connectionId: string, options?: InvokeOptions) => __TAURI_INVOKE<BrokerInfo[]>("cluster_brokers", { connectionId }, options),
+	topicsList: (connectionId: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicSummary[]>("topics_list", { connectionId }, options),
+	topicPartitions: (connectionId: string, topic: string, options?: InvokeOptions) => __TAURI_INVOKE<PartitionInfo[]>("topic_partitions", { connectionId, topic }, options),
+	topicProperties: (connectionId: string, topic: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicProperties>("topic_properties", { connectionId, topic }, options),
+	topicCreate: (connectionId: string, req: CreateTopicRequest, options?: InvokeOptions) => __TAURI_INVOKE<TopicProperties>("topic_create", { connectionId, req }, options),
+	topicPrefsGet: (connectionId: string, topic: string, options?: InvokeOptions) => __TAURI_INVOKE<TopicPrefs>("topic_prefs_get", { connectionId, topic }, options),
+	topicPrefsSave: (connectionId: string, topic: string, prefs: TopicPrefs, options?: InvokeOptions) => __TAURI_INVOKE<null>("topic_prefs_save", { connectionId, topic, prefs }, options),
+	groupsList: (connectionId: string, options?: InvokeOptions) => __TAURI_INVOKE<GroupSummary[]>("groups_list", { connectionId }, options),
+	groupDetail: (connectionId: string, groupId: string, options?: InvokeOptions) => __TAURI_INVOKE<GroupDetail>("group_detail", { connectionId, groupId }, options),
+	messagesFetch: (req: FetchRequest, options?: InvokeOptions) => __TAURI_INVOKE<FetchResult>("messages_fetch", { req }, options),
+	messagesCancel: (jobId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("messages_cancel", { jobId }, options),
+	datasetRelease: (datasetId: string, options?: InvokeOptions) => __TAURI_INVOKE<null>("dataset_release", { datasetId }, options),
+	messageRender: (req: RenderRequest, options?: InvokeOptions) => __TAURI_INVOKE<RenderedField>("message_render", { req }, options),
+	messagesFilter: (req: FilterRequest, options?: InvokeOptions) => __TAURI_INVOKE<FilterResult>("messages_filter", { req }, options),
+	messageSave: (req: SaveRequest, options?: InvokeOptions) => __TAURI_INVOKE<SaveResult>("message_save", { req }, options),
+	messageSend: (req: SingleSendRequest, options?: InvokeOptions) => __TAURI_INVOKE<SendResult>("message_send", { req }, options),
+	messageSendBatch: (req: BatchSendRequest, options?: InvokeOptions) => __TAURI_INVOKE<BatchSendResult>("message_send_batch", { req }, options),
+	batchRetry: (req: JobRef, options?: InvokeOptions) => __TAURI_INVOKE<BatchSendResult>("batch_retry", { req }, options),
+	jobClose: (req: JobRef, options?: InvokeOptions) => __TAURI_INVOKE<null>("job_close", { req }, options),
 };
 
 /** Events */
 export const events = {
 	appNotice: makeEvent<AppNotice, AppNotice>("app://notice"),
+	connectionStatus: makeEvent<ConnectionStatusEvent, ConnectionStatusEvent>("connection://status"),
+	jobProgress: makeEvent<JobProgressEvent, JobProgressEvent>("job://progress"),
 };
 
 /** Built-in Tauri events */
@@ -54,14 +84,436 @@ export const tauriEvents = {
 
 /* Types */
 export type AppInfo = {
-	name: string,
 	version: string,
+	os: string,
+	configDir: string,
+	logDir: string,
 };
 
-/**  全局通知事件样例（02 §7.4 `app://notice`）。 */
 export type AppNotice = {
-	level: string,
+	level: NoticeLevel,
 	message: string,
+	hint?: string | null,
+};
+
+export type BatchFailure = {
+	lineNo: number,
+	error: KmError,
+};
+
+export type BatchMode = "key_value" | "key_only" | "value_only";
+
+export type BatchSendRequest = {
+	/**  缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决） */
+	job_id?: string,
+	connection_id: string,
+	topic: string,
+	partition?: number | null,
+	mode: BatchMode,
+	delimiter: string,
+	keyFormat: BinaryFormat,
+	valueFormat: BinaryFormat,
+	lines: string,
+};
+
+export type BatchSendResult = {
+	jobId: string,
+	total: number,
+	succeeded: number,
+	failed: BatchFailure[],
+};
+
+export type BinaryFormat = "string" | "hex";
+
+export type BinaryInput = {
+	isNull: boolean,
+	format: BinaryFormat,
+	text: string,
+};
+
+export type BrokerInfo = {
+	id: number,
+	host: string,
+	port: number,
+	rack?: string | null,
+};
+
+export type Capabilities = {
+	json: boolean,
+	xml: boolean,
+};
+
+export type ClusterInfo = {
+	connection_id: string,
+	brokerCount: number,
+	clusterId?: string | null,
+};
+
+export type ConnectionDetail = {
+	id: string,
+	name: string,
+	bootstrapServers: string,
+	kafkaVersion?: KafkaVersion | null,
+	securityProtocol: SecurityProtocol,
+	sasl?: SaslConfig | null,
+	tls?: TlsConfig | null,
+	advancedProps?: { [key in string]: string } | null,
+	note?: string | null,
+	schemaRegistryId?: string | null,
+	createdAt: string,
+	updatedAt: string,
+};
+
+export type ConnectionDraft = {
+	id?: string | null,
+	name: string,
+	bootstrapServers: string,
+	kafkaVersion?: KafkaVersion | null,
+	securityProtocol: SecurityProtocol,
+	sasl?: SaslConfig | null,
+	tls?: TlsConfig | null,
+	advancedProps?: { [key in string]: string } | null,
+	note?: string | null,
+	schemaRegistryId?: string | null,
+};
+
+export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "failed";
+
+export type ConnectionStatusEvent = {
+	connection_id: string,
+	status: ConnectionStatus,
+	error?: KmError | null,
+};
+
+export type ConnectionSummary = {
+	id: string,
+	name: string,
+	bootstrapServers: string,
+	securityProtocol: SecurityProtocol,
+	hasSaslPassword: boolean,
+	hasSslKeyPassword: boolean,
+	updatedAt: string,
+};
+
+export type ContentType = "auto" | "hex" | "string" | "json";
+
+export type CreateTopicConfig = {
+	key: string,
+	value: string,
+};
+
+export type CreateTopicRequest = {
+	name: string,
+	partitions: number,
+	replicationFactor: number,
+	configs: CreateTopicConfig[],
+};
+
+export type ErrorCode = "invalid_input" | "invalid_regex" | "format_error" | "dns_failure" | "connection_timeout" | "connection_refused" | "tls_error" | "auth_failed" | "authorization_failed" | "broker_unavailable" | "topic_not_found" | "topic_already_exists" | "invalid_topic" | "invalid_partition_count" | "invalid_replication_factor" | "message_too_large" | "offset_out_of_range" | "send_timeout" | "too_many_messages_requested" | "cancelled" | "fetch_timeout" | "keyring_unavailable" | "config_corrupt" | "config_write_failed" | "file_io" | "schema_registry_error" | "unknown";
+
+export type FetchRequest = {
+	/**  缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决） */
+	job_id?: string,
+	connection_id: string,
+	topic: string,
+	partition?: number | null,
+	start: FetchStart,
+	maxPerPartition: number,
+};
+
+export type FetchResult = {
+	datasetId: string,
+	rows: RecordRow[],
+	requestedPerPartition: number,
+	memoryBudgetHit: boolean,
+	notices: Notice[],
+};
+
+export type FetchStart = { kind: "oldest" } | { kind: "newest" } | { kind: "from_offset"; offset: string } | { kind: "from_timestamp"; timestampMs: number } | { kind: "to_timestamp"; timestampMs: number };
+
+export type FieldMode = "text" | "hex";
+
+export type FieldPreview = {
+	isNull: boolean,
+	length: number,
+	mode: FieldMode,
+	preview: string,
+	truncated: boolean,
+};
+
+export type FieldRef = { kind: "key" } | { kind: "value" } | { kind: "header"; index: number };
+
+export type FilterCriteria = {
+	fields: FilterField[],
+	mode: FilterMode,
+	query: string,
+};
+
+export type FilterField = "offset" | "key" | "value" | "header_key" | "header_value";
+
+export type FilterMode = "substring" | "regex";
+
+export type FilterRequest = {
+	dataset_id: string,
+	criteria: FilterCriteria,
+};
+
+export type FilterResult = {
+	matchedIndices: number[],
+	count: number,
+};
+
+export type GroupAssignment = {
+	topic: string,
+	partitions: number[],
+};
+
+export type GroupDetail = {
+	summary: GroupSummary,
+	offsets: GroupOffsetRow[],
+	members: GroupMember[],
+	notices: Notice[],
+};
+
+export type GroupMember = {
+	memberId: string,
+	clientId: string,
+	host: string,
+	assignments: GroupAssignment[],
+};
+
+export type GroupOffsetRow = {
+	topic: string,
+	partition: number,
+	committedOffset?: string | null,
+	logStart: string,
+	logEnd: string,
+	lag?: string | null,
+	status: GroupOffsetStatus,
+};
+
+export type GroupOffsetStatus = "ok" | "no_commit" | "expired" | "anomaly";
+
+export type GroupSummary = {
+	groupId: string,
+	state: string,
+	protocolType: string,
+	memberCount: number,
+	totalLag?: string | null,
+	lagKnown: boolean,
+	partitionsWithoutCommit: number,
+};
+
+export type HeaderPreview = {
+	key: string,
+	value: FieldPreview,
+};
+
+export type JobPhase = "fetch" | "send";
+
+export type JobProgressEvent = {
+	job_id: string,
+	phase: JobPhase,
+	done: number,
+	total: number,
+};
+
+export type JobRef = {
+	job_id?: string,
+};
+
+export type KafkaVersion = "auto";
+
+export type KmError = {
+	code: ErrorCode,
+	message: string,
+	hint?: string | null,
+	raw?: string | null,
+	retryable: boolean,
+	field?: string | null,
+	line_no?: number | null,
+};
+
+export type Language = "zh-CN";
+
+export type LogLevel = "info" | "debug";
+
+export type Notice = {
+	code: string,
+	message: string,
+};
+
+export type NoticeLevel = "info" | "warn" | "error";
+
+export type PartitionInfo = {
+	partition: number,
+	leader?: number | null,
+	replicas: number[],
+	isr: number[],
+	logStart: string,
+	logEnd: string,
+	sizeBytes?: number | null,
+};
+
+export type RecordRow = {
+	index: number,
+	partition: number,
+	offset: string,
+	timestampMs: number,
+	timestampType: TimestampType,
+	key: FieldPreview,
+	value: FieldPreview,
+	headers: HeaderPreview[],
+};
+
+export type RenderFormat = "auto" | "text" | "hex" | "json" | "xml";
+
+export type RenderRequest = {
+	dataset_id: string,
+	index: number,
+	field: FieldRef,
+	format: RenderFormat,
+	limit_bytes?: number | null,
+};
+
+export type RenderedField = {
+	content: string,
+	totalBytes: number,
+	truncated: boolean,
+	formatApplied: boolean,
+	unavailableReason?: string | null,
+	capabilities: Capabilities,
+};
+
+export type SaslConfig = {
+	mechanism: SaslMechanism,
+	username: string,
+};
+
+export type SaslMechanism = "PLAIN" | "SCRAM-SHA-256" | "SCRAM-SHA-512";
+
+export type SaveRequest = {
+	dataset_id: string,
+	index: number,
+	field: FieldRef,
+	path: string,
+};
+
+export type SaveResult = {
+	bytesWritten: number,
+	path: string,
+};
+
+export type SecretInput = {
+	saslPassword?: string | null,
+	sslKeyPassword?: string | null,
+};
+
+export type SecurityProtocol = "PLAINTEXT" | "SSL" | "SASL_PLAINTEXT" | "SASL_SSL";
+
+export type SendHeader = {
+	key: string,
+	value: BinaryInput,
+};
+
+export type SendResult = {
+	ok: boolean,
+	partition?: number | null,
+	offset?: string | null,
+	timestampMs?: number | null,
+	error?: KmError | null,
+};
+
+export type Settings = {
+	defaultFetchCount: number,
+	detailRenderLimitBytes: number,
+	timestampFormat: string,
+	connectTimeoutMs: number,
+	sendTimeoutMs: number,
+	showInternalTopics: boolean,
+	language: Language,
+	logLevel: LogLevel,
+};
+
+export type SettingsPatch = {
+	defaultFetchCount?: number | null,
+	detailRenderLimitBytes?: number | null,
+	timestampFormat?: string | null,
+	connectTimeoutMs?: number | null,
+	sendTimeoutMs?: number | null,
+	showInternalTopics?: boolean | null,
+	language?: Language | null,
+	logLevel?: LogLevel | null,
+};
+
+export type SingleSendRequest = {
+	/**  缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决） */
+	job_id?: string,
+	connection_id: string,
+	topic: string,
+	partition?: number | null,
+	key: BinaryInput,
+	value: BinaryInput,
+	headers: SendHeader[],
+};
+
+export type TestResult = {
+	ok: boolean,
+	brokerCount?: number | null,
+	clusterId?: string | null,
+	elapsedMs: number,
+	error?: KmError | null,
+};
+
+export type TimestampType = "create" | "append" | "unknown";
+
+export type TlsConfig = {
+	caPath?: string | null,
+	clientCertPath?: string | null,
+	clientKeyPath?: string | null,
+	verifyHostname: boolean,
+};
+
+export type TopicConfigItem = {
+	name: string,
+	value?: string | null,
+	readOnly: boolean,
+	isDefault: boolean,
+};
+
+export type TopicPrefs = {
+	keyContentType: ContentType,
+	valueContentType: ContentType,
+};
+
+export type TopicProperties = {
+	name: string,
+	internal: boolean,
+	partitionCount: number,
+	replicationFactor: number,
+	configs: TopicConfigItem[],
+};
+
+export type TopicSummary = {
+	name: string,
+	partitionCount: number,
+	replicationFactor: number,
+	internal: boolean,
+};
+
+export type UiState = {
+	window: WindowState,
+	sidebarWidth: number | null,
+	detailRatio: number | null,
+	columnWidths: { [key in string]: { [key in string]: number | null } },
+};
+
+export type WindowState = {
+	width: number,
+	height: number,
+	x?: number | null,
+	y?: number | null,
+	maximized: boolean,
 };
 
 /* Tauri Specta runtime */

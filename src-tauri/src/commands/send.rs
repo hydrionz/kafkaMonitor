@@ -1,0 +1,265 @@
+//! 消息发送命令（02 §7.3 #28–#31；SEND-01、03~07）。
+
+use km_core::constants::ADMIN_OP_TIMEOUT;
+use km_core::error::{ErrorCode, KmError, KmResult};
+use km_core::model::{
+    BatchFailure, BatchSendRequest, BatchSendResult, JobPhase, JobRef, SendResult,
+    SingleSendRequest,
+};
+use km_core::rules::validate::{validate_batch_request, validate_job_id, validate_single_send_request};
+use km_kafka::admin;
+use km_kafka::produce::{BatchLineInput, PreparedHeader, PreparedRecord};
+use tauri::{AppHandle, State};
+
+use crate::commands::join_err;
+use crate::events;
+use crate::jobs::{BatchFailedLine, BatchJobContext};
+use crate::state::{is_connection_class, AppState};
+
+fn line_error(mut err: KmError, line_no: u32) -> KmError {
+    if err.line_no.is_none() {
+        err.line_no = Some(line_no);
+    }
+    err
+}
+
+#[tauri::command]
+pub async fn message_send(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    req: SingleSendRequest,
+) -> KmResult<SendResult> {
+    validate_single_send_request(&req)?;
+    let session = state.session(&req.connection_id)?;
+
+    // 发送前解析与校验（EX-14：失败不向 Kafka 发送任何消息）
+    let key = km_codec::parse::parse_binary_input(&req.key, "key", "Key")?;
+    let value = km_codec::parse::parse_binary_input(&req.value, "value", "Value")?;
+    let mut headers: Vec<PreparedHeader> = Vec::with_capacity(req.headers.len());
+    for (i, h) in req.headers.iter().enumerate() {
+        let label = format!("Header #{}", i + 1);
+        if h.key.trim().is_empty() {
+            return Err(KmError::new(
+                ErrorCode::FormatError,
+                format!("{label}：Key 不能为空"),
+            )
+            .field(format!("header{i}"))
+            .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息（EX-14）"));
+        }
+        let field = format!("header{i}");
+        let v = km_codec::parse::parse_binary_input(&h.value, &field, &format!("{label} 值"))?;
+        headers.push(PreparedHeader {
+            key: h.key.clone(),
+            value: v,
+        });
+    }
+
+    // Topic / 分区校验（metadata）
+    {
+        let s = session.clone();
+        let topic = req.topic.clone();
+        let partition = req.partition;
+        let check = tokio::task::spawn_blocking(move || {
+            admin::validate_topic_partition(&s, &topic, partition, ADMIN_OP_TIMEOUT)
+        })
+        .await
+        .map_err(join_err)?;
+        if let Err(e) = check {
+            state.note_err(&app, &req.connection_id, &e);
+            return Err(e);
+        }
+    }
+
+    let rec = PreparedRecord {
+        key,
+        value,
+        headers,
+    };
+    let res = km_kafka::produce::send_single(&session, &req.topic, req.partition, rec).await?;
+    match &res.error {
+        Some(err) if is_connection_class(err) => {
+            state.note_err(&app, &req.connection_id, err);
+        }
+        None => state.note_ok(&app, &req.connection_id),
+        _ => {}
+    }
+    Ok(res)
+}
+
+#[tauri::command]
+pub async fn message_send_batch(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    req: BatchSendRequest,
+) -> KmResult<BatchSendResult> {
+    validate_batch_request(&req)?;
+    // 行级解析校验（任一失败整体不发送；错误带 line_no / field）
+    let parsed = km_core::rules::batch_parse::parse_batch_lines(
+        req.mode,
+        &req.delimiter,
+        req.key_format,
+        req.value_format,
+        &req.lines,
+    )?;
+    let session = state.session(&req.connection_id)?;
+
+    // Topic / 分区校验
+    {
+        let s = session.clone();
+        let topic = req.topic.clone();
+        let partition = req.partition;
+        let check = tokio::task::spawn_blocking(move || {
+            admin::validate_topic_partition(&s, &topic, partition, ADMIN_OP_TIMEOUT)
+        })
+        .await
+        .map_err(join_err)?;
+        if let Err(e) = check {
+            state.note_err(&app, &req.connection_id, &e);
+            return Err(e);
+        }
+    }
+
+    let total = parsed.len() as u32;
+    state.jobs.try_insert_batch(
+        &req.job_id,
+        BatchJobContext {
+            connection_id: req.connection_id.clone(),
+            topic: req.topic.clone(),
+            partition: req.partition,
+            total,
+            failed: Vec::new(),
+        },
+    )?;
+
+    let inputs: Vec<BatchLineInput> = parsed
+        .iter()
+        .map(|l| BatchLineInput {
+            line_no: l.line_no,
+            key: l.key.clone(),
+            value: l.value.clone(),
+        })
+        .collect();
+    let app_cb = app.clone();
+    let job_cb = req.job_id.clone();
+    let progress = move |done: u64, total: u64| {
+        events::emit_job_progress(&app_cb, &job_cb, JobPhase::Send, done, total);
+    };
+    let outcomes = km_kafka::produce::send_batch_lines(
+        &session,
+        &req.topic,
+        req.partition,
+        &inputs,
+        progress,
+    )
+    .await;
+
+    let mut failed: Vec<BatchFailedLine> = Vec::new();
+    for (i, o) in outcomes.into_iter().enumerate() {
+        if let Err(err) = o.result {
+            failed.push(BatchFailedLine {
+                line_no: o.line_no,
+                key: parsed[i].key.clone(),
+                value: parsed[i].value.clone(),
+                error: line_error(err, o.line_no),
+            });
+        }
+    }
+    state.jobs.update_batch_failed(&req.job_id, failed.clone());
+    if let Some(first) = failed.iter().find(|f| is_connection_class(&f.error)) {
+        state.note_err(&app, &req.connection_id, &first.error);
+    } else if failed.len() < parsed.len() {
+        state.note_ok(&app, &req.connection_id);
+    }
+    let failures: Vec<BatchFailure> = failed
+        .iter()
+        .map(|f| BatchFailure {
+            line_no: f.line_no,
+            error: f.error.clone(),
+        })
+        .collect();
+    Ok(BatchSendResult {
+        job_id: req.job_id.clone(),
+        total,
+        succeeded: total.saturating_sub(failures.len() as u32),
+        failed: failures,
+    })
+}
+
+#[tauri::command]
+pub async fn batch_retry(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    req: JobRef,
+) -> KmResult<BatchSendResult> {
+    validate_job_id(&req.job_id)?;
+    let snap = state.jobs.batch_snapshot(&req.job_id)?;
+    let session = state.session(&snap.connection_id)?;
+    if snap.failed.is_empty() {
+        return Ok(BatchSendResult {
+            job_id: req.job_id,
+            total: snap.total,
+            succeeded: snap.total,
+            failed: Vec::new(),
+        });
+    }
+    let inputs: Vec<BatchLineInput> = snap
+        .failed
+        .iter()
+        .map(|f| BatchLineInput {
+            line_no: f.line_no,
+            key: f.key.clone(),
+            value: f.value.clone(),
+        })
+        .collect();
+    let app_cb = app.clone();
+    let job_cb = req.job_id.clone();
+    let progress = move |done: u64, total: u64| {
+        events::emit_job_progress(&app_cb, &job_cb, JobPhase::Send, done, total);
+    };
+    let outcomes = km_kafka::produce::send_batch_lines(
+        &session,
+        &snap.topic,
+        snap.partition,
+        &inputs,
+        progress,
+    )
+    .await;
+
+    let mut remaining: Vec<BatchFailedLine> = Vec::new();
+    for (i, o) in outcomes.into_iter().enumerate() {
+        if let Err(err) = o.result {
+            remaining.push(BatchFailedLine {
+                line_no: o.line_no,
+                key: snap.failed[i].key.clone(),
+                value: snap.failed[i].value.clone(),
+                error: line_error(err, o.line_no),
+            });
+        }
+    }
+    state.jobs.update_batch_failed(&req.job_id, remaining.clone());
+    if let Some(first) = remaining.iter().find(|f| is_connection_class(&f.error)) {
+        state.note_err(&app, &snap.connection_id, &first.error);
+    } else if remaining.len() < snap.failed.len() {
+        state.note_ok(&app, &snap.connection_id);
+    }
+    let failures: Vec<BatchFailure> = remaining
+        .iter()
+        .map(|f| BatchFailure {
+            line_no: f.line_no,
+            error: f.error.clone(),
+        })
+        .collect();
+    Ok(BatchSendResult {
+        job_id: req.job_id,
+        total: snap.total,
+        succeeded: snap.total.saturating_sub(failures.len() as u32),
+        failed: failures,
+    })
+}
+
+#[tauri::command]
+pub fn job_close(state: State<'_, AppState>, req: JobRef) -> KmResult<()> {
+    validate_job_id(&req.job_id)?;
+    state.jobs.close(&req.job_id);
+    Ok(())
+}
