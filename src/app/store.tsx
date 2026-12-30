@@ -115,6 +115,7 @@ export type AppState = {
   lastSendProgress: { done: number; total: number; ts: number } | null;
   topicStale: Record<string, number>;
   refreshTick: number;
+  sidebarWidth: number;
 };
 
 const DEFAULT_PREFS: TopicPrefs = { keyContentType: "auto", valueContentType: "auto" };
@@ -147,6 +148,7 @@ class AppStore {
     lastSendProgress: null,
     topicStale: {},
     refreshTick: 0,
+    sidebarWidth: 280,
   };
 
   private listeners = new Set<() => void>();
@@ -179,6 +181,12 @@ class AppStore {
       this.state.info = info;
       this.state.connections = connections;
       await this.loadDetails();
+      try {
+        const ui = await ipc.uiStateGet();
+        if (ui && Number.isFinite(ui.sidebarWidth)) this.setSidebarWidthLive(Math.max(210, Math.min(460, ui.sidebarWidth)));
+      } catch {
+        /* ui-state 读取失败：使用默认侧栏宽度 */
+      }
       for (const c of connections) {
         if (!this.state.connStatus[c.id]) this.state.connStatus[c.id] = { status: "disconnected" };
       }
@@ -328,6 +336,24 @@ class AppStore {
   refreshActive(): void {
     this.state.refreshTick += 1;
     this.emit();
+  }
+
+  setSidebarWidthLive(w: number): void {
+    this.state.sidebarWidth = w;
+    document.documentElement.style.setProperty("--sidebar-w", w + "px");
+  }
+
+  async saveUiState(): Promise<void> {
+    try {
+      await ipc.uiStateSave({
+        window: { width: window.innerWidth, height: window.innerHeight, x: null, y: null, maximized: false },
+        sidebarWidth: this.state.sidebarWidth,
+        detailRatio: 0.4,
+        columnWidths: {},
+      });
+    } catch {
+      /* ui-state 写入失败不影响使用（非关键路径） */
+    }
   }
 
   // -------------------------------------------------------------------------

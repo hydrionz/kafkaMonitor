@@ -136,14 +136,14 @@ function SidebarResizer() {
       onMouseDown={(e) => {
         e.preventDefault();
         const startX = e.clientX;
-        const startW = parseInt(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-w") || "280", 10) || 280;
+        const startW = appStore.state.sidebarWidth;
         const move = (ev: MouseEvent) => {
-          const w = Math.max(210, Math.min(460, startW + ev.clientX - startX));
-          document.documentElement.style.setProperty("--sidebar-w", w + "px");
+          appStore.setSidebarWidthLive(Math.max(210, Math.min(460, startW + ev.clientX - startX)));
         };
         const up = () => {
           window.removeEventListener("mousemove", move);
           window.removeEventListener("mouseup", up);
+          void appStore.saveUiState();
         };
         window.addEventListener("mousemove", move);
         window.addEventListener("mouseup", up);
