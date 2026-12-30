@@ -1,0 +1,56 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/km-core",
+    "crates/km-codec",
+    "crates/km-kafka",
+    "crates/km-store",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+# 下限来自 Tauri 2 依赖图（cargo-platform 0.3.5 要求 rustc >= 1.97）；
+# W0 实际验证工具链为 rustc 1.101.0，CI 用 stable 即可满足。
+rust-version = "1.97"
+
+[workspace.dependencies]
+km-core = { path = "crates/km-core" }
+km-codec = { path = "crates/km-codec" }
+km-kafka = { path = "crates/km-kafka" }
+km-store = { path = "crates/km-store" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
+tokio-util = "0.7"
+uuid = { version = "1", features = ["v4"] }
+dashmap = "6"
+regex = "1"
+quick-xml = "0.43"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+tracing-appender = "0.2"
+specta = { version = "=2.0.0-rc.29", features = ["derive"] }
+
+# W0 验证结论见 docs/04-W0技术验证报告.md：
+# - cmake-build：Windows 无 autotools，必须走 CMake 构建 librdkafka
+# - ssl-vendored：三平台静态 OpenSSL（Windows 需 cmake + perl + nasm）
+# - libz-static / zstd：压缩静态链接
+# - 版本精确固定，配合提交的 Cargo.lock
+rdkafka = { version = "=0.40.0", default-features = false, features = [
+    "cmake-build",
+    "ssl-vendored",
+    "libz-static",
+    "zstd",
+    "tokio",
+] }
+
+# keyring 3 各平台后端特性由 target 依赖条件编译（见 keyring-3.6.3 Cargo.toml）
+keyring = { version = "3.6", features = [
+    "apple-native",
+    "windows-native",
+    "sync-secret-service",
+    "crypto-rust",
+] }
