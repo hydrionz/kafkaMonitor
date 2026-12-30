@@ -10,13 +10,9 @@ import { ipc } from "../../ipc/client";
 import { toKmError } from "../../ipc/client";
 import type { GroupDetail as GroupDetailData, KmError } from "../../ipc/client";
 
-// bindings.ts 生成值为 "nocommit"（km-core GroupOffsetStatus 的 serde lowercase）；同时兼容文档口径 "no_commit"
-const NO_COMMIT_STATUSES = new Set(["nocommit", "no_commit"]);
-const isNoCommit = (s: string): boolean => NO_COMMIT_STATUSES.has(s);
-
+// 02 v1.2 裁决：多词枚举值统一 snake_case，GroupOffsetStatus 以 no_commit 为准
 const OFFSET_STATUS: Record<string, { label: string; cls: string }> = {
   ok: { label: "ok", cls: "green" },
-  nocommit: { label: "无提交", cls: "gray" },
   no_commit: { label: "无提交", cls: "gray" },
   expired: { label: "已过期", cls: "amber" },
   anomaly: { label: "异常", cls: "red" },
@@ -93,7 +89,7 @@ export function GroupDetail({ tab, active }: ViewProps) {
   } else if (d) {
     const expired = d.offsets.filter((o) => o.status === "expired").length;
     const anomaly = d.offsets.filter((o) => o.status === "anomaly").length;
-    const noCommit = d.offsets.filter((o) => isNoCommit(String(o.status))).length;
+    const noCommit = d.offsets.filter((o) => o.status === "no_commit").length;
     const warnParts: string[] = [];
     if (expired) warnParts.push(expired + " 个分区 committed offset 已过期（小于 log start）");
     if (anomaly) warnParts.push(anomaly + " 个分区 committed offset 异常（大于 log end）");
@@ -172,9 +168,9 @@ export function GroupDetail({ tab, active }: ViewProps) {
             </thead>
             <tbody>
               {d.offsets.map((o) => {
-                const meta = OFFSET_STATUS[String(o.status)] ?? OFFSET_STATUS.nocommit;
+                const meta = OFFSET_STATUS[String(o.status)] ?? OFFSET_STATUS.no_commit;
                 const rowCls =
-                  o.status === "expired" ? " row-expired" : o.status === "anomaly" ? " row-anomaly" : isNoCommit(String(o.status)) ? " row-nocommit" : "";
+                  o.status === "expired" ? " row-expired" : o.status === "anomaly" ? " row-anomaly" : o.status === "no_commit" ? " row-nocommit" : "";
                 return (
                   <tr key={o.topic + "-" + o.partition} className={rowCls}>
                     <td className="mono">{o.topic}</td>
