@@ -120,7 +120,7 @@ pub enum FilterMode {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum GroupOffsetStatus {
     Ok,
     NoCommit,
@@ -303,10 +303,6 @@ pub struct SaslConfig {
     pub username: String,
 }
 
-fn default_true() -> bool {
-    true
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct TlsConfig {
@@ -316,7 +312,6 @@ pub struct TlsConfig {
     pub client_cert_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_key_path: Option<String>,
-    #[serde(default = "default_true")]
     pub verify_hostname: bool,
 }
 
@@ -336,13 +331,10 @@ impl Default for TlsConfig {
 pub struct ConnectionDraft {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub id: Option<String>,
-    #[serde(default)]
     pub name: String,
-    #[serde(default)]
     pub bootstrap_servers: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kafka_version: Option<KafkaVersion>,
-    #[serde(default)]
     pub security_protocol: SecurityProtocol,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sasl: Option<SaslConfig>,
@@ -468,22 +460,16 @@ pub struct TopicProperties {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct CreateTopicConfig {
-    #[serde(default)]
     pub key: String,
-    #[serde(default)]
     pub value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTopicRequest {
-    #[serde(default)]
     pub name: String,
-    #[serde(default)]
     pub partitions: i32,
-    #[serde(default)]
     pub replication_factor: i32,
-    #[serde(default)]
     pub configs: Vec<CreateTopicConfig>,
 }
 
@@ -584,15 +570,14 @@ pub enum FetchStart {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct FetchRequest {
+    /// 缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决）
     #[serde(default)]
     pub job_id: String,
-    #[serde(default)]
     pub connection_id: String,
-    #[serde(default)]
     pub topic: String,
     pub partition: Option<i32>,
     pub start: FetchStart,
-    #[serde(rename = "maxPerPartition", default)]
+    #[serde(rename = "maxPerPartition")]
     pub max_per_partition: u32,
 }
 
@@ -664,7 +649,6 @@ pub struct RenderedField {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct RenderRequest {
-    #[serde(default)]
     pub dataset_id: String,
     pub index: usize,
     pub field: FieldRef,
@@ -675,16 +659,13 @@ pub struct RenderRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct FilterCriteria {
-    #[serde(default)]
     pub fields: Vec<FilterField>,
     pub mode: FilterMode,
-    #[serde(default)]
     pub query: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct FilterRequest {
-    #[serde(default)]
     pub dataset_id: String,
     pub criteria: FilterCriteria,
 }
@@ -698,11 +679,9 @@ pub struct FilterResult {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct SaveRequest {
-    #[serde(default)]
     pub dataset_id: String,
     pub index: usize,
     pub field: FieldRef,
-    #[serde(default)]
     pub path: String,
 }
 
@@ -720,10 +699,8 @@ pub struct SaveResult {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 #[serde(rename_all = "camelCase")]
 pub struct BinaryInput {
-    #[serde(default)]
     pub is_null: bool,
     pub format: BinaryFormat,
-    #[serde(default)]
     pub text: String,
 }
 
@@ -739,26 +716,20 @@ impl Default for BinaryInput {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct SendHeader {
-    #[serde(default)]
     pub key: String,
-    #[serde(default)]
     pub value: BinaryInput,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct SingleSendRequest {
+    /// 缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决）
     #[serde(default)]
     pub job_id: String,
-    #[serde(default)]
     pub connection_id: String,
-    #[serde(default)]
     pub topic: String,
     pub partition: Option<i32>,
-    #[serde(default)]
     pub key: BinaryInput,
-    #[serde(default)]
     pub value: BinaryInput,
-    #[serde(default)]
     pub headers: Vec<SendHeader>,
 }
 
@@ -778,21 +749,18 @@ pub struct SendResult {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
 pub struct BatchSendRequest {
+    /// 缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决）
     #[serde(default)]
     pub job_id: String,
-    #[serde(default)]
     pub connection_id: String,
-    #[serde(default)]
     pub topic: String,
     pub partition: Option<i32>,
     pub mode: BatchMode,
-    #[serde(default)]
     pub delimiter: String,
     #[serde(rename = "keyFormat")]
     pub key_format: BinaryFormat,
     #[serde(rename = "valueFormat")]
     pub value_format: BinaryFormat,
-    #[serde(default)]
     pub lines: String,
 }
 

@@ -52,6 +52,10 @@ impl CompiledFilter {
         })
     }
 
+    pub fn is_trivial(&self) -> bool {
+        self.matcher.is_none()
+    }
+
     fn test(&self, s: &str) -> bool {
         match &self.matcher {
             Some(Matcher::Regex(re)) => re.is_match(s),
