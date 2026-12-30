@@ -7,8 +7,8 @@ import { Icon } from "../../app/icons";
 import { LoadingBlock } from "../../app/ui";
 import { fmtBytes } from "../../app/utils";
 import { ipc } from "../../ipc/client";
-import { toKmError } from "../../ipc/contract";
-import type { ContentType, KmError, PartitionInfo } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
+import type { ContentType, KmError, PartitionInfo } from "../../ipc/client";
 
 const CONTENT_TYPES: [ContentType, string][] = [
   ["auto", "自动（默认）"],

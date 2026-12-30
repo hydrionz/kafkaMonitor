@@ -7,7 +7,7 @@ import { Icon } from "../../app/icons";
 import { EmptyState } from "../../app/ui";
 import { fmtBytes, fmtInt, fmtTs, hexOfText, shorten, toDatetimeLocal, tsTypeLabel, uuid } from "../../app/utils";
 import { ipc } from "../../ipc/client";
-import { toKmError } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
 import type {
   ContentType,
   FetchStart,
@@ -19,7 +19,7 @@ import type {
   Notice,
   RecordRow,
   RenderedField,
-} from "../../ipc/contract";
+} from "../../ipc/client";
 
 type ReadPos = "oldest" | "newest" | "from_offset" | "from_timestamp" | "to_timestamp";
 type DisplayFormat = "text" | "hex" | "json" | "xml";

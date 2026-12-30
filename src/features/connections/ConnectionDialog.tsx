@@ -5,8 +5,8 @@ import { Icon } from "../../app/icons";
 import { LoadingBlock, Modal } from "../../app/ui";
 import { uuid } from "../../app/utils";
 import { ipc } from "../../ipc/client";
-import { toKmError } from "../../ipc/contract";
-import type { ConnectionDetail, ConnectionDraft, KmError, SaslMechanism, SecretInput, SecurityProtocol, TestResult } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
+import type { ConnectionDetail, ConnectionDraft, KmError, SaslMechanism, SecretInput, SecurityProtocol, TestResult } from "../../ipc/client";
 
 type ConnForm = {
   name: string;

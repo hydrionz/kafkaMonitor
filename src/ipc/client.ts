@@ -1,140 +1,109 @@
 // IPC 统一入口：前端只从这里调用后端。
-//
-// 契约来源：02 §7（30 条命令 / 4 类事件 / KmError / DTO，见 ./types.ts）。
-// Backend 通过 tauri-specta 重新生成 ./bindings.ts 后，本文件将改为直接调用生成的 commands.*；
-// 当前 bindings.ts 仍是 W0 样例（仅 app_info / sample_notice），因此先用 @tauri-apps/api 的 invoke
-// 按 02 §7.3 的命令名调用。
-//
-// shortcut: 命令参数键的 camelCase / snake_case 命名尚未与 Backend 最终确认，这里对每个顶层键
-// 同时发送两种写法（Tauri 会忽略多余键）；待 bindings.ts 生成后删除本兼容层并切到 commands.*。
-import { invoke } from "@tauri-apps/api/core";
-import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+// 契约唯一来源：./bindings.ts（由 tauri-specta 生成：cargo test -p kafka-monitor export_typescript_bindings；不要手改）。
+// 本文件仅做薄封装：统一方法命名、可选 secrets → null、返回 null 的命令归一为 void，并重导出生成的 DTO 类型。
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import { commands, events } from "./bindings";
 import type {
-  AppInfo,
   AppNotice,
   BatchSendRequest,
-  BatchSendResult,
-  BrokerInfo,
-  ClusterInfo,
-  ConnectionDetail,
   ConnectionDraft,
   ConnectionStatusEvent,
-  ConnectionSummary,
   CreateTopicRequest,
   FetchRequest,
-  FetchResult,
-  FilterCriteria,
-  FilterResult,
-  GroupDetail,
-  GroupSummary,
+  FilterRequest,
   JobProgressEvent,
-  PartitionInfo,
-  RenderedField,
-  SaveResult,
+  JobRef,
+  KmError,
+  RenderRequest,
+  SaveRequest,
   SecretInput,
-  SendResult,
-  Settings,
+  SettingsPatch,
   SingleSendRequest,
-  TestResult,
   TopicPrefs,
-  TopicProperties,
-  TopicSummary,
   UiState,
-} from "./contract";
+} from "./bindings";
 
-const toSnake = (k: string) => k.replace(/[A-Z]/g, (m) => "_" + m.toLowerCase());
-const toCamel = (k: string) => k.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+export type * from "./bindings";
 
-function withArgAliases(args?: Record<string, unknown>): Record<string, unknown> | undefined {
-  if (!args) return undefined;
-  const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(args)) out[k] = v;
-  for (const [k, v] of Object.entries(args)) {
-    const snake = toSnake(k);
-    if (!(snake in out)) out[snake] = v;
-    const camel = toCamel(k);
-    if (!(camel in out)) out[camel] = v;
-  }
-  return out;
-}
-
-export function invokeCommand<T>(name: string, args?: Record<string, unknown>): Promise<T> {
-  return invoke<T>(name, withArgAliases(args));
-}
-
-export type MessageRenderRequest = {
-  dataset_id: string;
-  index: number;
-  field: { kind: "key" } | { kind: "value" } | { kind: "header"; index: number };
-  format: "auto" | "text" | "hex" | "json" | "xml";
-  limit_bytes?: number;
-};
-
-export type MessageFilterRequest = { dataset_id: string; criteria: FilterCriteria };
-export type MessageSaveRequest = { dataset_id: string; index: number; field: { kind: "key" } | { kind: "value" } | { kind: "header"; index: number }; path: string };
+const voided = (p: Promise<unknown>): Promise<void> => p.then(() => undefined);
 
 export const ipc = {
   // 应用信息与设置
-  appInfo: () => invokeCommand<AppInfo>("app_info"),
-  settingsGet: () => invokeCommand<Settings>("settings_get"),
-  settingsUpdate: (patch: Partial<Settings>) => invokeCommand<Settings>("settings_update", { patch }),
-  uiStateGet: () => invokeCommand<UiState>("ui_state_get"),
-  uiStateSave: (state: UiState) => invokeCommand<void>("ui_state_save", { state }),
+  appInfo: () => commands.appInfo(),
+  settingsGet: () => commands.settingsGet(),
+  settingsUpdate: (patch: SettingsPatch) => commands.settingsUpdate(patch),
+  uiStateGet: () => commands.uiStateGet(),
+  uiStateSave: (state: UiState) => voided(commands.uiStateSave(state)),
 
   // 连接管理
-  connectionsList: () => invokeCommand<ConnectionSummary[]>("connections_list"),
-  connectionGet: (id: string) => invokeCommand<ConnectionDetail>("connection_get", { id }),
-  connectionSave: (draft: ConnectionDraft, secrets?: SecretInput) =>
-    invokeCommand<ConnectionSummary>("connection_save", { draft, secrets: secrets ?? null }),
-  connectionDelete: (id: string) => invokeCommand<void>("connection_delete", { id }),
+  connectionsList: () => commands.connectionsList(),
+  connectionGet: (id: string) => commands.connectionGet(id),
+  connectionSave: (draft: ConnectionDraft, secrets?: SecretInput) => commands.connectionSave(draft, secrets ?? null),
+  connectionDelete: (id: string) => voided(commands.connectionDelete(id)),
   connectionTest: (draft: ConnectionDraft, secrets: SecretInput | undefined, jobId: string) =>
-    invokeCommand<TestResult>("connection_test", { draft, secrets: secrets ?? null, jobId }),
-  clusterConnect: (id: string, secrets?: SecretInput) =>
-    invokeCommand<ClusterInfo>("cluster_connect", { id, secrets: secrets ?? null }),
-  clusterDisconnect: (id: string) => invokeCommand<void>("cluster_disconnect", { id }),
+    commands.connectionTest(draft, secrets ?? null, jobId),
+  clusterConnect: (id: string, secrets?: SecretInput) => commands.clusterConnect(id, secrets ?? null),
+  clusterDisconnect: (id: string) => voided(commands.clusterDisconnect(id)),
 
   // 浏览
-  clusterBrokers: (connectionId: string) => invokeCommand<BrokerInfo[]>("cluster_brokers", { connectionId }),
-  topicsList: (connectionId: string) => invokeCommand<TopicSummary[]>("topics_list", { connectionId }),
-  topicPartitions: (connectionId: string, topic: string) =>
-    invokeCommand<PartitionInfo[]>("topic_partitions", { connectionId, topic }),
-  topicProperties: (connectionId: string, topic: string) =>
-    invokeCommand<TopicProperties>("topic_properties", { connectionId, topic }),
-  topicCreate: (connectionId: string, req: CreateTopicRequest) =>
-    invokeCommand<TopicProperties>("topic_create", { connectionId, req }),
-  topicPrefsGet: (connectionId: string, topic: string) =>
-    invokeCommand<TopicPrefs>("topic_prefs_get", { connectionId, topic }),
+  clusterBrokers: (connectionId: string) => commands.clusterBrokers(connectionId),
+  topicsList: (connectionId: string) => commands.topicsList(connectionId),
+  topicPartitions: (connectionId: string, topic: string) => commands.topicPartitions(connectionId, topic),
+  topicProperties: (connectionId: string, topic: string) => commands.topicProperties(connectionId, topic),
+  topicCreate: (connectionId: string, req: CreateTopicRequest) => commands.topicCreate(connectionId, req),
+  topicPrefsGet: (connectionId: string, topic: string) => commands.topicPrefsGet(connectionId, topic),
   topicPrefsSave: (connectionId: string, topic: string, prefs: TopicPrefs) =>
-    invokeCommand<void>("topic_prefs_save", { connectionId, topic, prefs }),
+    voided(commands.topicPrefsSave(connectionId, topic, prefs)),
 
   // 消费组
-  groupsList: (connectionId: string) => invokeCommand<GroupSummary[]>("groups_list", { connectionId }),
-  groupDetail: (connectionId: string, groupId: string) =>
-    invokeCommand<GroupDetail>("group_detail", { connectionId, groupId }),
+  groupsList: (connectionId: string) => commands.groupsList(connectionId),
+  groupDetail: (connectionId: string, groupId: string) => commands.groupDetail(connectionId, groupId),
 
   // 消息
-  messagesFetch: (req: FetchRequest) => invokeCommand<FetchResult>("messages_fetch", { req }),
-  messagesCancel: (jobId: string) => invokeCommand<void>("messages_cancel", { jobId }),
-  datasetRelease: (datasetId: string) => invokeCommand<void>("dataset_release", { datasetId }),
-  messageRender: (req: MessageRenderRequest) => invokeCommand<RenderedField>("message_render", { req }),
-  messagesFilter: (req: MessageFilterRequest) => invokeCommand<FilterResult>("messages_filter", { req }),
-  messageSave: (req: MessageSaveRequest) => invokeCommand<SaveResult>("message_save", { req }),
+  messagesFetch: (req: FetchRequest) => commands.messagesFetch(req),
+  messagesCancel: (jobId: string) => voided(commands.messagesCancel(jobId)),
+  datasetRelease: (datasetId: string) => voided(commands.datasetRelease(datasetId)),
+  messageRender: (req: RenderRequest) => commands.messageRender(req),
+  messagesFilter: (req: FilterRequest) => commands.messagesFilter(req),
+  messageSave: (req: SaveRequest) => commands.messageSave(req),
 
   // 发送
-  messageSend: (req: SingleSendRequest) => invokeCommand<SendResult>("message_send", { req }),
-  messageSendBatch: (req: BatchSendRequest) => invokeCommand<BatchSendResult>("message_send_batch", { req }),
-  // batch_retry / job_close 的入参为 JobRef { job_id }（以 { req } 包装，见 Backend 签名说明）
-  batchRetry: (jobId: string) => invokeCommand<BatchSendResult>("batch_retry", { req: { job_id: jobId } }),
-  jobClose: (jobId: string) => invokeCommand<void>("job_close", { req: { job_id: jobId } }),
+  messageSend: (req: SingleSendRequest) => commands.messageSend(req),
+  messageSendBatch: (req: BatchSendRequest) => commands.messageSendBatch(req),
+  batchRetry: (jobId: string) => commands.batchRetry({ job_id: jobId } satisfies JobRef),
+  jobClose: (jobId: string) => voided(commands.jobClose({ job_id: jobId } satisfies JobRef)),
 };
 
-// 事件（02 §7.4）
+// 事件（02 §7.4）：connection://status、job://progress、app://notice
 export function onConnectionStatus(cb: (p: ConnectionStatusEvent) => void): Promise<UnlistenFn> {
-  return listen<ConnectionStatusEvent>("connection://status", (e) => cb(e.payload));
+  return events.connectionStatus.listen((e) => cb(e.payload));
 }
 export function onJobProgress(cb: (p: JobProgressEvent) => void): Promise<UnlistenFn> {
-  return listen<JobProgressEvent>("job://progress", (e) => cb(e.payload));
+  return events.jobProgress.listen((e) => cb(e.payload));
 }
 export function onAppNotice(cb: (p: AppNotice) => void): Promise<UnlistenFn> {
-  return listen<AppNotice>("app://notice", (e) => cb(e.payload));
+  return events.appNotice.listen((e) => cb(e.payload));
+}
+
+// 错误模型辅助（KmError 类型来自 bindings.ts）
+export function isKmError(e: unknown): e is KmError {
+  return typeof e === "object" && e !== null && typeof (e as KmError).code === "string" && typeof (e as KmError).message === "string";
+}
+
+/** 将任意异常（Tauri reject 的 KmError JSON、Error、字符串）规范化为 KmError。 */
+export function toKmError(e: unknown): KmError {
+  if (isKmError(e)) return { ...e, retryable: e.retryable === true };
+  if (e instanceof Error) {
+    return { code: "unknown", message: e.message || "未知错误", retryable: false };
+  }
+  if (typeof e === "string") {
+    try {
+      const parsed = JSON.parse(e) as unknown;
+      if (isKmError(parsed)) return { ...parsed, retryable: parsed.retryable === true };
+    } catch {
+      /* ignore */
+    }
+    return { code: "unknown", message: e || "未知错误", retryable: false };
+  }
+  return { code: "unknown", message: "未知错误", retryable: false };
 }

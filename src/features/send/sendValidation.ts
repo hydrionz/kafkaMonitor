@@ -1,6 +1,6 @@
 // 发送侧本地即时校验（前端仅为即时反馈，后端会重新校验；规则对齐 02 §5.4 validating(local) 与 BR-S01~S03 / EX-14）
 import { parseHexInput } from "../../app/utils";
-import type { BinaryInput, SingleSendRequest } from "../../ipc/contract";
+import type { BinaryInput, SingleSendRequest } from "../../ipc/client";
 
 export type FieldError = { field: string; message: string };
 export type SingleValidation = { ok: boolean; errors: FieldError[] };

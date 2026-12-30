@@ -6,8 +6,8 @@ import { useRefresh, type ViewProps } from "../../app/hooks";
 import { Icon } from "../../app/icons";
 import { EmptyState, SkeletonTable } from "../../app/ui";
 import { fmtInt } from "../../app/utils";
-import { toKmError } from "../../ipc/contract";
-import type { GroupSummary, KmError } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
+import type { GroupSummary, KmError } from "../../ipc/client";
 
 function stateBadgeClass(state: string): string {
   const s = String(state || "").toLowerCase();

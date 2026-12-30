@@ -7,8 +7,8 @@ import { Icon } from "../../app/icons";
 import { Modal } from "../../app/ui";
 import { byteLen, uuid } from "../../app/utils";
 import { ipc } from "../../ipc/client";
-import { toKmError } from "../../ipc/contract";
-import type { BatchSendRequest, BatchSendResult, BinaryInput, KmError, SendResult } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
+import type { BatchSendRequest, BatchSendResult, BinaryInput, KmError, SendResult } from "../../ipc/client";
 import { validateBatchInput, validateSingleInput, type BatchValidation } from "./sendValidation";
 
 type HeaderRow = { key: string; valueText: string; null: boolean; format: "string" | "hex" };

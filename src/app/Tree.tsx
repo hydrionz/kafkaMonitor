@@ -2,8 +2,8 @@
 import { Fragment } from "react";
 import { appStore, useAppState, type TabKind } from "./store";
 import { Icon } from "./icons";
-import { toKmError } from "../ipc/contract";
-import type { ConnectionSummary, TopicSummary } from "../ipc/contract";
+import { toKmError } from "../ipc/client";
+import type { ConnectionSummary, TopicSummary } from "../ipc/client";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import type { MenuItem } from "./store";
 

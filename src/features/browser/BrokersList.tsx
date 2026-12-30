@@ -4,7 +4,7 @@ import { appStore, useAppState } from "../../app/store";
 import { useRefresh, type ViewProps } from "../../app/hooks";
 import { Icon } from "../../app/icons";
 import { EmptyState, SkeletonTable } from "../../app/ui";
-import { toKmError } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
 
 export function BrokersList({ tab, active }: ViewProps) {
   const st = useAppState();

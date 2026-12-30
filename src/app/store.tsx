@@ -2,7 +2,7 @@
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { ipc, onAppNotice, onConnectionStatus, onJobProgress } from "../ipc/client";
-import { toKmError } from "../ipc/contract";
+import { toKmError } from "../ipc/client";
 import type {
   AppInfo,
   AppNotice,
@@ -22,7 +22,7 @@ import type {
   TopicPrefs,
   TopicProperties,
   TopicSummary,
-} from "../ipc/contract";
+} from "../ipc/client";
 import type { IconName } from "./icons";
 
 export type ConnStatus = { status: "disconnected" | "connecting" | "connected" | "failed"; error?: KmError };
@@ -183,7 +183,8 @@ class AppStore {
       await this.loadDetails();
       try {
         const ui = await ipc.uiStateGet();
-        if (ui && Number.isFinite(ui.sidebarWidth)) this.setSidebarWidthLive(Math.max(210, Math.min(460, ui.sidebarWidth)));
+        const sw = ui?.sidebarWidth;
+        if (typeof sw === "number" && Number.isFinite(sw)) this.setSidebarWidthLive(Math.max(210, Math.min(460, sw)));
       } catch {
         /* ui-state 读取失败：使用默认侧栏宽度 */
       }
@@ -208,7 +209,7 @@ class AppStore {
     onAppNotice((p) => this.onNoticeEvent(p)).catch(() => undefined);
   }
   private onStatusEvent(p: ConnectionStatusEvent): void {
-    if (p.status === "failed") this.state.connStatus[p.connection_id] = { status: "failed", error: p.error };
+    if (p.status === "failed") this.state.connStatus[p.connection_id] = { status: "failed", error: p.error ?? undefined };
     else this.state.connStatus[p.connection_id] = { status: p.status };
     this.emit();
   }

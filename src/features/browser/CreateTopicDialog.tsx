@@ -4,8 +4,8 @@ import { appStore, useAppState } from "../../app/store";
 import { Icon } from "../../app/icons";
 import { Modal } from "../../app/ui";
 import { ipc } from "../../ipc/client";
-import { toKmError } from "../../ipc/contract";
-import type { KmError } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
+import type { KmError } from "../../ipc/client";
 
 function nameCheck(name: string): { err: string; warn: string } {
   if (!name) return { err: "请输入 Topic 名称", warn: "" };

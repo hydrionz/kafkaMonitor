@@ -3,8 +3,8 @@ import { useState } from "react";
 import { appStore, useAppState } from "../../app/store";
 import { Icon } from "../../app/icons";
 import { Modal } from "../../app/ui";
-import { toKmError } from "../../ipc/contract";
-import type { Settings } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
+import type { Settings } from "../../ipc/client";
 
 const TS_FORMATS: [string, string][] = [
   ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss.SSS（本地时间，默认）"],

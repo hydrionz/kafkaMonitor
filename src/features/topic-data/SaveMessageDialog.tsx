@@ -6,7 +6,7 @@ import { Icon } from "../../app/icons";
 import { Modal } from "../../app/ui";
 import { fmtBytes, fmtInt } from "../../app/utils";
 import { ipc } from "../../ipc/client";
-import { toKmError } from "../../ipc/contract";
+import { toKmError } from "../../ipc/client";
 
 export function SaveMessageDialog({ data }: { data: SaveMessageRequest }) {
   const [path, setPath] = useState(data.defaultPath);
