@@ -59,6 +59,11 @@ impl Store {
 
     // ---- topic-prefs.json ----
 
+    /// 启动时探测 topic-prefs.json 是否需要损坏备份/降级通知（不返回内容）。
+    pub fn check_topic_prefs(&self) -> Option<StoreNotice> {
+        topic_prefs::load(&self.json).notice
+    }
+
     pub fn get_topic_prefs(&self, connection_id: &str, topic: &str) -> LoadOutcome<TopicPrefs> {
         let loaded = topic_prefs::load(&self.json);
         let value = loaded

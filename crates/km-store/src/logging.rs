@@ -7,6 +7,9 @@ use km_core::model::LogLevel;
 use tracing_appender::non_blocking::WorkerGuard;
 use tracing_subscriber::fmt::format::FmtSpan;
 
+/// 日志后台写线程守卫：需随应用状态存活到进程退出。
+pub type LogGuard = WorkerGuard;
+
 pub fn init(log_dir: &Path, level: LogLevel) -> Option<WorkerGuard> {
     let _ = std::fs::create_dir_all(log_dir);
     let appender = tracing_appender::rolling::daily(log_dir, "kafka-monitor.log");
