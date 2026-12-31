@@ -65,7 +65,7 @@ pub fn decode_hex_text(text: &str) -> Result<Vec<u8>, String> {
         return Err("Hex 仅允许 0-9 / a-f 字符（去空白后含非法字符）".to_string());
     }
     let mut out = Vec::with_capacity(compact.len() / 2);
-    for pair in compact.chunks_exact(2) {
+    for pair in compact.as_chunks::<2>().0 {
         let hi = (pair[0] as char).to_digit(16).unwrap_or(0) as u8;
         let lo = (pair[1] as char).to_digit(16).unwrap_or(0) as u8;
         out.push((hi << 4) | lo);

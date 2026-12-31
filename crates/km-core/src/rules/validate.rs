@@ -351,9 +351,9 @@ pub fn validate_fetch_request(req: &FetchRequest) -> KmResult<()> {
                         .hint("请在具体分区节点下使用 From Offset，或改用 Oldest / Newest / 时间范围"),
                 );
             }
-            parse_offset_str(offset).map(|_| ()).map_err(|_| {
-                KmError::invalid_input("Offset 必须为非负整数").field("offset")
-            })
+            parse_offset_str(offset)
+                .map(|_| ())
+                .ok_or_else(|| KmError::invalid_input("Offset 必须为非负整数").field("offset"))
         }
         FetchStart::FromTimestamp { timestamp_ms } | FetchStart::ToTimestamp { timestamp_ms } => {
             if *timestamp_ms < 0 {
@@ -366,11 +366,11 @@ pub fn validate_fetch_request(req: &FetchRequest) -> KmResult<()> {
     }
 }
 
-pub fn parse_offset_str(s: &str) -> Result<i64, ()> {
+pub fn parse_offset_str(s: &str) -> Option<i64> {
     if s.is_empty() || !s.chars().all(|c| c.is_ascii_digit()) {
-        return Err(());
+        return None;
     }
-    s.parse::<i64>().map_err(|_| ())
+    s.parse::<i64>().ok()
 }
 
 /// 设置校验（02 §6.1 / mock 约定范围）。
