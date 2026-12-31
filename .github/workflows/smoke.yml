@@ -1,0 +1,122 @@
+name: Smoke
+
+# ENG-01：容器化 Kafka 集成冒烟（不阻塞主 PR；仅手动 workflow_dispatch 与每日 schedule 触发）。
+# 在 GitHub runner 用 Docker 启动单节点 KRaft Kafka（apache/kafka 官方镜像），
+# 再运行 crates/km-kafka/examples/smoke.rs 集成冒烟入口（Dev-Backend 提供；第一个参数为 bootstrap）。
+# 说明与覆盖场景见 docs/05 §11；不构建 Tauri / 前端，仅构建 km-kafka 及其依赖（含 rdkafka/OpenSSL）。
+on:
+  workflow_dispatch:
+    inputs:
+      kafka_image:
+        description: Kafka 容器镜像（apache/kafka，KRaft 单节点）
+        required: false
+        default: apache/kafka:3.9.1
+      smoke_args:
+        description: 追加给冒烟入口的参数（可选，空格分隔；默认仅传 bootstrap）
+        required: false
+        default: ""
+  schedule:
+    # 每日 UTC 18:00（本地次日 02:00）低峰跑一次；schedule 仅在默认分支 main 生效
+    - cron: "0 18 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+
+jobs:
+  smoke:
+    name: smoke (kafka docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies (km-kafka native deps)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config cmake perl nasm
+
+      - name: Start single-node Kafka (KRaft, Docker)
+        env:
+          KAFKA_IMAGE: ${{ github.event.inputs.kafka_image || 'apache/kafka:3.9.1' }}
+        run: |
+          echo "Starting Kafka container: ${KAFKA_IMAGE}"
+          docker run -d --name kafka -p 127.0.0.1:9092:9092 \
+            -e KAFKA_NODE_ID=1 \
+            -e KAFKA_PROCESS_ROLES=broker,controller \
+            -e KAFKA_LISTENERS=PLAINTEXT://:9092,CONTROLLER://:9093 \
+            -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://127.0.0.1:9092 \
+            -e KAFKA_LISTENER_SECURITY_PROTOCOL_MAP=CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT \
+            -e KAFKA_CONTROLLER_LISTENER_NAMES=CONTROLLER \
+            -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
+            -e KAFKA_INTER_BROKER_LISTENER_NAME=PLAINTEXT \
+            -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
+            -e KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR=1 \
+            -e KAFKA_TRANSACTION_STATE_LOG_MIN_ISR=1 \
+            -e KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS=0 \
+            -e KAFKA_NUM_PARTITIONS=1 \
+            "${KAFKA_IMAGE}"
+          # 等待 broker 就绪：容器存活且启动日志出现 "Kafka Server started"（最多 180s）
+          READY=0
+          for i in $(seq 1 90); do
+            if docker logs kafka 2>&1 | grep -q "Kafka Server started"; then
+              READY=1
+              echo "Kafka reported started after ~$((i * 2))s"
+              break
+            fi
+            if ! docker inspect -f '{{.State.Running}}' kafka 2>/dev/null | grep -q true; then
+              echo "Kafka container exited early"
+              docker logs kafka || true
+              exit 1
+            fi
+            sleep 2
+          done
+          if [ "${READY}" != "1" ]; then
+            echo "Kafka did not become ready in 180s"
+            docker logs kafka | tail -150 || true
+            exit 1
+          fi
+          docker logs kafka 2>&1 | tail -5
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: 1.101.0
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: smoke
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Run Kafka integration smoke (km-kafka example)
+        env:
+          SMOKE_ARGS: ${{ github.event.inputs.smoke_args || '' }}
+        run: |
+          BOOTSTRAP="127.0.0.1:9092"
+          echo "Smoke bootstrap: ${BOOTSTRAP}; extra args: ${SMOKE_ARGS:-<none>}"
+          # 入口与参数约定：crates/km-kafka/examples/smoke.rs，第一个位置参数为 bootstrap；
+          # 不构建 Tauri/前端，仅编译 km-kafka 冒烟入口（首次含 librdkafka + vendored OpenSSL 源码编译）
+          if [ -n "${SMOKE_ARGS}" ]; then
+            cargo run -p km-kafka --example smoke -- "${BOOTSTRAP}" ${SMOKE_ARGS}
+          else
+            cargo run -p km-kafka --example smoke -- "${BOOTSTRAP}"
+          fi
+
+      - name: Dump Kafka logs on failure
+        if: failure()
+        run: |
+          echo "=== kafka container status ==="
+          docker ps -a || true
+          echo "=== kafka logs (tail 200) ==="
+          docker logs kafka 2>&1 | tail -200 || true
+
+      - name: Stop Kafka container
+        if: always()
+        run: docker rm -f kafka || true
