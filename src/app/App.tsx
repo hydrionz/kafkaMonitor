@@ -1,4 +1,4 @@
-// 应用外壳（P-01）：标题栏 / 工具栏 / Clusters 树 / 标签栏 / 工作区 / 状态栏 / 弹窗宿 / Toast / 右键菜单
+// 应用外壳（P-01）：无边框自定义顶栏（交通灯 + 拖拽区）/ Clusters 树 / 标签栏 / 工作区 / 状态栏 / 弹窗宿 / Toast / 右键菜单
 import { useEffect, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { appStore, useAppState, type Tab } from "./store";
@@ -17,7 +17,7 @@ import { ConnectionDialog } from "../features/connections/ConnectionDialog";
 import { SendDialog } from "../features/send/SendDialog";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Modal } from "./ui";
-import appIconUrl from "../assets/app-icon.svg";
+import { ResizeHandles, TopBar, useWindowState } from "./WindowChrome";
 
 function TabContent({ tab, active }: { tab: Tab; active: boolean }) {
   switch (tab.kind) {
@@ -39,26 +39,6 @@ function TabContent({ tab, active }: { tab: Tab; active: boolean }) {
     default:
       return null;
   }
-}
-
-function Toolbar() {
-  return (
-    <div id="toolbar">
-      <div className="toolbar-left">
-        <button type="button" className="btn primary" onClick={() => appStore.openDialog({ kind: "connection" })}>
-          <Icon name="plus" /> 新建连接
-        </button>
-        <button type="button" className="btn" title="刷新当前页面与树（F5）" onClick={() => appStore.refreshActive()}>
-          <Icon name="refresh" /> 刷新
-        </button>
-      </div>
-      <div className="toolbar-right">
-        <button type="button" className="btn" onClick={() => appStore.openDialog({ kind: "settings" })}>
-          <Icon name="gear" /> 设置
-        </button>
-      </div>
-    </div>
-  );
 }
 
 function TabBar() {
@@ -351,6 +331,7 @@ function ModalHost() {
 
 export default function App() {
   const st = useAppState();
+  const { maximized } = useWindowState();
 
   useEffect(() => {
     void appStore.init();
@@ -390,19 +371,8 @@ export default function App() {
 
   return (
     <>
-      <div id="app">
-        <header id="titlebar">
-          <div className="brand">
-            <img className="brand-logo" src={appIconUrl} alt="" aria-hidden="true" />
-            <span className="brand-name">Kafka Monitor</span>
-            <span className="brand-sub">Kafka 开发调试客户端</span>
-          </div>
-          <div className="titlebar-right">
-            {st.info && <span className="titlebar-version">v{st.info.version}</span>}
-            <span className="chip chip-proto">本地工具 · 无遥测</span>
-          </div>
-        </header>
-        <Toolbar />
+      <div id="app" data-maximized={maximized ? "true" : undefined}>
+        <TopBar />
         <div id="main">
           <aside id="sidebar" aria-label="Clusters 树">
             <div className="sidebar-head">
@@ -425,6 +395,7 @@ export default function App() {
       <div id="modal-root" />
       <ModalHost />
       <ContextMenu />
+      <ResizeHandles />
     </>
   );
 }
