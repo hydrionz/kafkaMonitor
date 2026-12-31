@@ -59,12 +59,24 @@ export type MenuItem =
 
 export type ToastKind = ToastItem["kind"];
 
+export type ExportDialogRequest = {
+  datasetId: string;
+  topic: string;
+  indices: number[];
+  payloadBytes: number;
+  totalLoaded: number;
+  datasetTruncated: boolean;
+  dir: string;
+  baseName: string;
+};
+
 export type DialogState =
   | { kind: "connection"; connId?: string }
   | { kind: "send"; connId: string; topic: string; partition: number | null }
   | { kind: "createTopic"; connId: string }
   | { kind: "settings" }
   | { kind: "shortcuts" }
+  | { kind: "export"; data: ExportDialogRequest }
   | {
       kind: "confirm";
       title: string;

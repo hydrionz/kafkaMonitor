@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 export type IconName =
   | "plus" | "refresh" | "gear" | "chevron" | "folder" | "server" | "topic" | "partition" | "users"
   | "edit" | "trash" | "x" | "check" | "warning" | "info" | "search" | "save" | "send" | "play"
-  | "stop" | "lock" | "home" | "file" | "help" | "list" | "keyboard" | "sun" | "moon" | "monitor";
+  | "stop" | "lock" | "home" | "file" | "help" | "list" | "keyboard" | "sun" | "moon" | "monitor" | "copy";
 
 const ICONS: Record<IconName, string> = {
   plus: '<path d="M8 3v10M3 8h10"/>',
@@ -36,6 +36,7 @@ const ICONS: Record<IconName, string> = {
   sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1.05 1.05M11.45 11.45l1.05 1.05M12.5 3.5l-1.05 1.05M4.55 11.45L3.5 12.5"/>',
   moon: '<path d="M13 9.4A5.5 5.5 0 0 1 6.6 3a5.5 5.5 0 1 0 6.4 6.4z"/>',
   monitor: '<rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2"/><path d="M5.5 13.5h5M8 11v2.5"/>',
+  copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.2"/><path d="M10.5 5.5V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v5.5a1 1 0 0 0 1 1h1.5"/>',
 };
 
 export function Icon(props: { name: IconName; className?: string; size?: number; style?: CSSProperties }) {

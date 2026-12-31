@@ -10,6 +10,7 @@ import { BrokersList } from "../features/browser/BrokersList";
 import { TopicProperties } from "../features/browser/TopicProperties";
 import { CreateTopicDialog } from "../features/browser/CreateTopicDialog";
 import { DataView } from "../features/topic-data/DataView";
+import { ExportDialog } from "../features/topic-data/ExportDialog";
 import { GroupsList } from "../features/groups/GroupsList";
 import { GroupDetail } from "../features/groups/GroupDetail";
 import { ConnectionDialog } from "../features/connections/ConnectionDialog";
@@ -321,6 +322,8 @@ function ModalHost() {
       return <SettingsDialog key={"settings"} />;
     case "shortcuts":
       return <ShortcutsDialog key={"shortcuts"} />;
+    case "export":
+      return <ExportDialog key={d.data.datasetId + "|" + d.data.baseName} data={d.data} />;
     case "confirm":
       return <ConfirmDialog key={"confirm"} title={d.title} message={d.message} confirmText={d.confirmText} cancelText={d.cancelText} danger={d.danger} />;
     default:

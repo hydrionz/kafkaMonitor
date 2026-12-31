@@ -8,6 +8,7 @@ import { Icon } from "../../app/icons";
 import { EmptyState } from "../../app/ui";
 import { fmtBytes, fmtInt, fmtTs, hexOfText, shorten, toDatetimeLocal, tsTypeLabel, uuid } from "../../app/utils";
 import { pickSaveFile } from "../../app/nativeDialogs";
+import { writeClipboard } from "../../app/clipboard";
 import { ipc } from "../../ipc/client";
 import { toKmError } from "../../ipc/client";
 import type {
@@ -65,6 +66,7 @@ const COL_MIN_W = 60;
 const COL_MAX_W = 800;
 const ROW_HEIGHT_PX = 28;
 const HEADER_HEIGHT_PX = 28;
+const CHECK_COL_W = 34;
 
 function widthsFor(stored: Record<string, number> | undefined): ColWidths {
   const out = {} as ColWidths;
@@ -156,6 +158,8 @@ export function DataView({ tab, active }: ViewProps) {
   const [filterError, setFilterError] = useState<KmError | null>(null);
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  // OPT-04 多选：按 dataset 行索引保存，过滤变化不丢失
+  const [selectedSet, setSelectedSet] = useState<Set<number>>(new Set());
   const [detail, setDetail] = useState<DetailState | null>(null);
   const detailCache = useRef<Map<string, RenderedField>>(new Map());
   const selectSeq = useRef(0);
@@ -329,6 +333,7 @@ export function DataView({ tab, active }: ViewProps) {
       detailCache.current.clear();
       setDetail(null);
       setSelectedIndex(null);
+      setSelectedSet(new Set());
       setSort(null);
       setSortResult(null);
       setSortPending(false);
@@ -597,9 +602,9 @@ export function DataView({ tab, active }: ViewProps) {
 
   const cols = useMemo(() => COL_DEFS.filter((c) => !isPartition || c.id !== "partition"), [isPartition]);
   const sumBaseW = cols.reduce((a, c) => a + colWidths[c.id], 0);
-  const layoutW = Math.max(sumBaseW, listWidth);
-  const widthScale = layoutW / sumBaseW;
-  const gridTemplate = cols.map((c) => (colWidths[c.id] * widthScale).toFixed(2) + "px").join(" ");
+  const layoutW = Math.max(sumBaseW + CHECK_COL_W, listWidth);
+  const widthScale = (layoutW - CHECK_COL_W) / sumBaseW;
+  const gridTemplate = CHECK_COL_W + "px " + cols.map((c) => (colWidths[c.id] * widthScale).toFixed(2) + "px").join(" ");
 
   const startColResize = (e: ReactPointerEvent<HTMLSpanElement>, id: ColId) => {
     if (e.button !== 0) return;
@@ -652,6 +657,64 @@ export function DataView({ tab, active }: ViewProps) {
     listRef.current?.scrollTo({ top: 0 });
   }, [sort]);
 
+  // OPT-04 多选（表头全选作用于当前命中集合；不可见选中行仍计入导出）
+  const selectedCount = selectedSet.size;
+  const allInBaseSelected = baseIndices.length > 0 && baseIndices.every((i) => selectedSet.has(i));
+  const someInBaseSelected = baseIndices.some((i) => selectedSet.has(i));
+  const hiddenSelectedCount = useMemo(() => {
+    if (!selectedSet.size) return 0;
+    const cur = new Set(baseIndices);
+    let n = 0;
+    selectedSet.forEach((i) => {
+      if (!cur.has(i)) n++;
+    });
+    return n;
+  }, [selectedSet, baseIndices]);
+  const toggleSelect = (idx: number) => {
+    setSelectedSet((prev) => {
+      const next = new Set(prev);
+      if (next.has(idx)) next.delete(idx);
+      else next.add(idx);
+      return next;
+    });
+  };
+  const toggleSelectAll = () => {
+    setSelectedSet((prev) => {
+      const next = new Set(prev);
+      if (allInBaseSelected) baseIndices.forEach((i) => next.delete(i));
+      else baseIndices.forEach((i) => next.add(i));
+      return next;
+    });
+  };
+  const openExportDialog = () => {
+    const dsId = datasetIdRef.current;
+    if (!dsId || !rows.length) return;
+    const indices = selectedCount > 0 ? Array.from(selectedSet) : baseIndices;
+    if (!indices.length) return;
+    const payloadBytes = indices.reduce((sum, i) => {
+      const r = rows[i];
+      if (!r) return sum;
+      return sum + r.key.length + r.value.length + r.headers.reduce((a, h) => a + h.value.length, 0);
+    }, 0);
+    const d = new Date();
+    const p2 = (n: number) => String(n).padStart(2, "0");
+    const stamp =
+      d.getFullYear() + p2(d.getMonth() + 1) + p2(d.getDate()) + "-" + p2(d.getHours()) + p2(d.getMinutes()) + p2(d.getSeconds());
+    appStore.openDialog({
+      kind: "export",
+      data: {
+        datasetId: dsId,
+        topic,
+        indices,
+        payloadBytes,
+        totalLoaded: rows.length,
+        datasetTruncated: memoryHit,
+        dir: appStore.state.info?.configDir ?? "",
+        baseName: topic + "-export-" + stamp,
+      },
+    });
+  };
+
   // -------------------------------------------------------------------------
   // JSX 片段
   // -------------------------------------------------------------------------
@@ -699,6 +762,18 @@ export function DataView({ tab, active }: ViewProps) {
         style={{ width: layoutW.toFixed(2) + "px" }}
       >
         <div className="msg-head" role="row" style={{ gridTemplateColumns: gridTemplate }}>
+          <div role="columnheader" className="mhead mhead-check">
+            <input
+              type="checkbox"
+              aria-label="全选当前结果"
+              title={allInBaseSelected ? "取消全选当前命中集合" : "全选当前命中集合"}
+              checked={allInBaseSelected}
+              ref={(el) => {
+                if (el) el.indeterminate = someInBaseSelected && !allInBaseSelected;
+              }}
+              onChange={toggleSelectAll}
+            />
+          </div>
           {cols.map((c) => (
             <div
               key={c.id}
@@ -755,12 +830,22 @@ export function DataView({ tab, active }: ViewProps) {
                 aria-selected={sel}
                 onClick={() => void selectRow(idx)}
                 onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     void selectRow(idx);
                   }
                 }}
               >
+                <div role="cell" className="mcell mcell-check">
+                  <input
+                    type="checkbox"
+                    aria-label={"选择 " + r.partition + "-" + r.offset}
+                    checked={selectedSet.has(idx)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => toggleSelect(idx)}
+                  />
+                </div>
                 {!isPartition && (
                   <div role="cell" className="mcell col-p mono">
                     {r.partition}
@@ -865,6 +950,9 @@ export function DataView({ tab, active }: ViewProps) {
             })}
           </span>
           <span className="viewer-actions">
+            <button type="button" className="btn sm" disabled={o.isNull || state.loading || !r} onClick={() => void copyViewer(scope, o.label)} title="复制当前显示格式的文本">
+              <Icon name="copy" /> 复制
+            </button>
             <button type="button" className="btn sm" disabled={o.isNull || state.loading || !r} onClick={() => openSaveDialog(scope)}>
               <Icon name="save" /> 保存{scope === "header" ? " Header" : " " + o.label}
             </button>
@@ -873,6 +961,39 @@ export function DataView({ tab, active }: ViewProps) {
         <div className="viewer-body">{body}</div>
       </>
     );
+  }
+
+  // OPT-04 复制：当前显示格式文本；超过显示上限时按 16 MiB 上限重取，尽量完整复制
+  async function copyViewer(scope: "key" | "value" | "header", label: string): Promise<void> {
+    const d = detail;
+    const dsId = datasetIdRef.current;
+    if (!d || d.loading || !dsId) return;
+    const state = scope === "header" ? d.header : d[scope];
+    const r = state.rendered;
+    if (!r) return;
+    try {
+      let content = r.content;
+      let truncated = r.truncated;
+      if (truncated) {
+        const field: FieldRef = scope === "header" ? { kind: "header", index: d.headerIndex ?? 0 } : { kind: scope };
+        const full = await ipc.messageRender({
+          dataset_id: dsId,
+          index: d.index,
+          field,
+          format: state.format,
+          limit_bytes: 16 * 1024 * 1024,
+        });
+        content = full.content;
+        truncated = full.truncated;
+      }
+      await writeClipboard(content);
+      appStore.toast(
+        "已复制 " + label + "（" + state.format.toUpperCase() + "，" + content.length + " 字符）" + (truncated ? "；内容超过 16 MiB 上限，仅复制已显示部分" : ""),
+        truncated ? "warn" : "success",
+      );
+    } catch (e) {
+      appStore.toast("复制失败：" + toKmError(e).message, "error");
+    }
   }
 
   const savingRef = useRef(false);
@@ -1157,6 +1278,15 @@ export function DataView({ tab, active }: ViewProps) {
           <button type="button" className="btn" disabled={!loading} onClick={cancelFetch}>
             <Icon name="stop" /> 取消
           </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={!showTable}
+            onClick={openExportDialog}
+            title={selectedCount > 0 ? "导出已勾选的 " + selectedCount + " 条（含不在当前过滤结果的已选行）" : "未勾选时导出当前命中集合全部"}
+          >
+            <Icon name="save" /> 导出所选{selectedCount > 0 ? "（" + selectedCount + "）" : "（全部）"}
+          </button>
         </div>
         {inputError && <div className="dv-error">{inputError}</div>}
 
@@ -1199,6 +1329,15 @@ export function DataView({ tab, active }: ViewProps) {
             data-focus-filter
           />
           <span className="dv-count">{countLabel}</span>
+          {selectedCount > 0 && (
+            <span className="dv-count dv-selcount">
+              已选 {selectedCount} 条
+              {hiddenSelectedCount > 0 ? "（含 " + hiddenSelectedCount + " 条不在当前过滤结果）" : ""}
+              <button type="button" className="link-btn" onClick={() => setSelectedSet(new Set())}>
+                清除
+              </button>
+            </span>
+          )}
           <button
             type="button"
             className="btn sm"
