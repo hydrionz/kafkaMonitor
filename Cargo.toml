@@ -9,7 +9,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 license = "Apache-2.0"
 # 下限来自 Tauri 2 依赖图（cargo-platform 0.3.5 要求 rustc >= 1.97）；

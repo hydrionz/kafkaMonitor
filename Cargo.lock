@@ -1897,7 +1897,7 @@ dependencies = [
 
 [[package]]
 name = "kafka-monitor"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dashmap",
  "km-codec",
@@ -1946,7 +1946,7 @@ dependencies = [
 
 [[package]]
 name = "km-codec"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "km-core",
  "quick-xml",
@@ -1955,7 +1955,7 @@ dependencies = [
 
 [[package]]
 name = "km-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "regex",
  "serde",
@@ -1965,7 +1965,7 @@ dependencies = [
 
 [[package]]
 name = "km-kafka"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "km-core",
  "rdkafka",
@@ -1976,7 +1976,7 @@ dependencies = [
 
 [[package]]
 name = "km-store"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "keyring",
  "km-core",
