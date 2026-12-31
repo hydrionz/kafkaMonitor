@@ -4,7 +4,7 @@ import type { CSSProperties } from "react";
 export type IconName =
   | "plus" | "refresh" | "gear" | "chevron" | "folder" | "server" | "topic" | "partition" | "users"
   | "edit" | "trash" | "x" | "check" | "warning" | "info" | "search" | "save" | "send" | "play"
-  | "stop" | "lock" | "home" | "file" | "help" | "list" | "keyboard";
+  | "stop" | "lock" | "home" | "file" | "help" | "list" | "keyboard" | "sun" | "moon" | "monitor";
 
 const ICONS: Record<IconName, string> = {
   plus: '<path d="M8 3v10M3 8h10"/>',
@@ -33,6 +33,9 @@ const ICONS: Record<IconName, string> = {
   help: '<circle cx="8" cy="8" r="6"/><path d="M6.2 6.2a1.9 1.9 0 1 1 3.2 1.4c-.7.5-1.4 1-1.4 2M8 11.6h.01"/>',
   list: '<path d="M5 4h8M5 8h8M5 12h8M2 4h.01M2 8h.01M2 12h.01"/>',
   keyboard: '<rect x="1.5" y="3.5" width="13" height="9" rx="1.6"/><path d="M4.2 6.3h.01M6.5 6.3h.01M8.8 6.3h.01M11.1 6.3h.01M4.8 9.6h6.4"/>',
+  sun: '<circle cx="8" cy="8" r="2.8"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1.05 1.05M11.45 11.45l1.05 1.05M12.5 3.5l-1.05 1.05M4.55 11.45L3.5 12.5"/>',
+  moon: '<path d="M13 9.4A5.5 5.5 0 0 1 6.6 3a5.5 5.5 0 1 0 6.4 6.4z"/>',
+  monitor: '<rect x="1.5" y="2.5" width="13" height="8.5" rx="1.2"/><path d="M5.5 13.5h5M8 11v2.5"/>',
 };
 
 export function Icon(props: { name: IconName; className?: string; size?: number; style?: CSSProperties }) {

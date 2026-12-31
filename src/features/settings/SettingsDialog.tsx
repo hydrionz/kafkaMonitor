@@ -4,7 +4,13 @@ import { appStore, useAppState } from "../../app/store";
 import { Icon, type IconName } from "../../app/icons";
 import { Modal } from "../../app/ui";
 import { toKmError } from "../../ipc/client";
-import type { Settings } from "../../ipc/client";
+import type { Settings, Theme } from "../../ipc/client";
+
+const THEMES: [Theme, string][] = [
+  ["light", "浅色"],
+  ["dark", "深色"],
+  ["system", "跟随系统"],
+];
 
 const TS_FORMATS: [string, string][] = [
   ["yyyy-MM-dd HH:mm:ss.SSS", "yyyy-MM-dd HH:mm:ss.SSS（本地时间，默认）"],
@@ -24,6 +30,7 @@ const FIELD_CAT: Record<string, CatId> = {
   detailRenderLimitBytes: "read",
   timestampFormat: "read",
   showInternalTopics: "read",
+  theme: "read",
   connectTimeoutMs: "conn",
   sendTimeoutMs: "conn",
   logLevel: "log",
@@ -39,6 +46,7 @@ export function SettingsDialog() {
   const [limitMiB, setLimitMiB] = useState(String(Math.round(cur.detailRenderLimitBytes / 1048576)));
   const [tsFormat, setTsFormat] = useState(cur.timestampFormat);
   const [showInternal, setShowInternal] = useState(cur.showInternalTopics);
+  const [theme, setTheme] = useState<Theme>(cur.theme ?? "system");
   const [cTimeoutSec, setCTimeoutSec] = useState(String(Math.round(cur.connectTimeoutMs / 1000)));
   const [sTimeoutSec, setSTimeoutSec] = useState(String(Math.round(cur.sendTimeoutMs / 1000)));
   const [logLevel, setLogLevel] = useState<"info" | "debug">(cur.logLevel);
@@ -54,6 +62,7 @@ export function SettingsDialog() {
     setLimitMiB("1");
     setTsFormat("yyyy-MM-dd HH:mm:ss.SSS");
     setShowInternal(false);
+    setTheme("system");
     setCTimeoutSec("10");
     setSTimeoutSec("30");
     setLogLevel("info");
@@ -84,6 +93,7 @@ export function SettingsDialog() {
         detailRenderLimitBytes: limitVal * 1048576,
         timestampFormat: tsFormat,
         showInternalTopics: showInternal,
+        theme,
         connectTimeoutMs: cSec * 1000,
         sendTimeoutMs: sSec * 1000,
         logLevel,
@@ -189,6 +199,19 @@ export function SettingsDialog() {
                     <span className="hint">与 Topics 列表页开关双向同步；内部 Topic 名称以 __ 开头</span>
                   </div>
                 </div>
+              </div>
+              <div className="settings-group">
+                <div className="section-title">主题</div>
+                <div className="theme-options" role="radiogroup" aria-label="主题">
+                  {THEMES.map(([v, label]) => (
+                    <label key={v} className={"theme-opt" + (theme === v ? " active" : "")}>
+                      <input type="radio" name="km-theme" checked={theme === v} onChange={() => setTheme(v)} />
+                      <Icon name={v === "light" ? "sun" : v === "dark" ? "moon" : "monitor"} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+                <span className="hint">保存后即时生效并写入 settings.json，重启后保留；「跟随系统」随系统浅色/深色实时切换</span>
               </div>
             </>
           )}

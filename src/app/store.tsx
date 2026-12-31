@@ -23,6 +23,7 @@ import type {
   TopicSummary,
 } from "../ipc/client";
 import type { IconName } from "./icons";
+import { applyTheme } from "./theme";
 
 export type ConnStatus = { status: "disconnected" | "connecting" | "connected" | "failed"; error?: KmError };
 
@@ -178,6 +179,7 @@ class AppStore {
       this.state.settings = settings;
       this.state.info = info;
       this.state.connections = connections;
+      applyTheme(settings.theme);
       await this.loadDetails();
       try {
         const ui = await ipc.uiStateGet();
@@ -638,6 +640,7 @@ class AppStore {
   async updateSettings(patch: Partial<Settings>): Promise<Settings> {
     const res = await ipc.settingsUpdate(patch);
     this.state.settings = res;
+    applyTheme(res.theme);
     this.emit();
     return res;
   }

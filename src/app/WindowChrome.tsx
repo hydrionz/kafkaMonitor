@@ -9,6 +9,8 @@ import type { MouseEvent as ReactMouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { appStore, useAppState } from "./store";
 import { Icon } from "./icons";
+import { resolveTheme } from "./theme";
+import { toKmError } from "../ipc/client";
 import appIconUrl from "../assets/app-icon.svg";
 
 type Win = ReturnType<typeof getCurrentWindow>;
@@ -144,6 +146,12 @@ export function TopBar() {
     toggleMax();
   };
 
+  const resolvedTheme = resolveTheme(st.settings?.theme);
+  const toggleTheme = () => {
+    const next = resolvedTheme === "dark" ? "light" : "dark";
+    void appStore.updateSettings({ theme: next }).catch((e) => appStore.toast("切换主题失败：" + toKmError(e).message, "error"));
+  };
+
   return (
     <header id="topbar" className={IS_MAC ? "is-mac" : "is-win"} data-tauri-drag-region onDoubleClick={onBarDoubleClick}>
       {IS_MAC && <div className="topbar-mac-space" data-tauri-drag-region aria-hidden="true" />}
@@ -164,6 +172,15 @@ export function TopBar() {
           </span>
         )}
         <span className="topbar-divider" aria-hidden="true" />
+        <button
+          type="button"
+          className="btn icon"
+          title={resolvedTheme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
+          aria-label={resolvedTheme === "dark" ? "切换到浅色主题" : "切换到深色主题"}
+          onClick={toggleTheme}
+        >
+          <Icon name={resolvedTheme === "dark" ? "sun" : "moon"} />
+        </button>
         <button
           type="button"
           className="btn icon"

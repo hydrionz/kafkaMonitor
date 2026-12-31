@@ -18,6 +18,7 @@ import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Modal } from "./ui";
 import { useNativeFileDrop } from "./fileDrop";
 import { ShortcutsDialog } from "./ShortcutsDialog";
+import { applyTheme } from "./theme";
 import { IS_MAC, ResizeHandles, TopBar, useWindowState } from "./WindowChrome";
 
 function TabContent({ tab, active }: { tab: Tab; active: boolean }) {
@@ -398,6 +399,15 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // 主题：system 时跟随系统浅色/深色实时切换
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = () => applyTheme(appStore.state.settings?.theme);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   // 禁止浏览器默认右键菜单（树节点等自定义右键菜单由各自的 onContextMenu 处理；输入框仍可正常编辑/选择/快捷键复制粘贴）
