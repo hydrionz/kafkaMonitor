@@ -1,10 +1,11 @@
 name: CI
 
-# 三平台构建 / Tauri 打包 + 轻量质量门禁。
-# 远端仓库建立前仅本地就绪；版本与依赖依据 docs/04-W0技术验证报告.md 与 docs/05-开发与构建指南.md。
+# 三平台构建 / Tauri 打包 + 轻量质量门禁；推送 v* tag 时额外发布 GitHub Release（三平台安装包）。
+# 版本与依赖依据 docs/04-W0技术验证报告.md 与 docs/05-开发与构建指南.md。
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -12,6 +13,7 @@ on:
 permissions:
   contents: read
 
+# group 按 ref 区分：main 推送与各 tag（refs/tags/v*）互相独立，不会互相取消
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -179,3 +181,59 @@ jobs:
           path: ${{ matrix.bundles }}
           if-no-files-found: error
           retention-days: 14
+
+  release:
+    # 仅推送 v* tag 时执行；复用同一次运行的 lint-test 与三平台 bundle 产物，不重复构建
+    name: release (github release)
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [lint-test, bundle]
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: kafka-monitor-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: List release assets
+        run: |
+          ls -l release-assets
+          sha256sum release-assets/*
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Kafka Monitor ${{ github.ref_name }}
+          prerelease: true
+          fail_on_unmatched_files: true
+          files: |
+            release-assets/*.msi
+            release-assets/*.exe
+            release-assets/*.dmg
+            release-assets/*.deb
+            release-assets/*.rpm
+            release-assets/*.AppImage
+          body: |
+            Kafka Monitor ${{ github.ref_name }} 初步测试版（预发布，未签名）
+
+            ## 版本说明
+            - 基于 Tauri 2 的跨平台 Kafka 桌面客户端，本版本为 MVP 功能范围的初步测试版，仅用于内部评估与试用。
+            - 主要功能：集群连接管理（PLAINTEXT / SASL / TLS，证书仅支持 PEM）；Brokers / Topics 浏览与创建；消息查看（按分区 / Offset / 时间读取、过滤、Text/Hex/JSON/XML 查看、保存原始字节）；单条与批量发送；消费组列表与详情（成员 / 提交位点 / Lag）；设置与日志。
+            - 本版本不含自动更新、遥测或外部网络请求；除用户配置的 Kafka 集群外不主动连接其他服务。
+
+            ## 资产说明（三平台）
+            | 平台 | 文件 | 说明 |
+            |---|---|---|
+            | Windows x64 | `Kafka Monitor_*_x64_en-US.msi`、`Kafka Monitor_*_x64-setup.exe` | MSI（WiX）与 NSIS 安装包（含 WebView2 引导） |
+            | macOS（Universal） | `Kafka Monitor_*_universal.dmg` | 同时支持 Intel 与 Apple Silicon |
+            | Linux x64 | `*.deb`、`*.rpm`、`*.AppImage` | 在 Ubuntu 22.04 构建（glibc 2.35 基线） |
+
+            ## 安装与运行提示（未签名包）
+            - **Windows**：首次运行可能出现 SmartScreen 提示（“Windows 已保护你的电脑”），请点击“更多信息 → 仍要运行”；需要 WebView2 Runtime（Windows 10/11 一般已预装）。
+            - **macOS**：未做 Apple Developer ID 签名与公证，首次打开请右键点击图标选择“打开”，或在终端执行 `xattr -dr com.apple.quarantine "/Applications/Kafka Monitor.app"` 移除隔离属性。
+            - **Linux**：需要 WebKitGTK 4.1（如 `libwebkit2gtk-4.1-0`）与 GTK3 运行环境；AppImage 需先 `chmod +x` 再运行；建议 Ubuntu 22.04+ / Debian 12+ / RHEL 9+。
+            - 各安装包均为未签名内部测试包，文件大小与 SHA-256 见上方运行日志中的 `sha256sum` 输出或请自行校验。
