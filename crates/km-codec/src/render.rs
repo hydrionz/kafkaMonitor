@@ -90,7 +90,7 @@ fn attrs_of(
     Some(out)
 }
 
-fn push_node(stack: &mut Vec<XmlNode>, root: &mut Option<XmlNode>, node: XmlNode) -> Option<()> {
+fn push_node(stack: &mut [XmlNode], root: &mut Option<XmlNode>, node: XmlNode) -> Option<()> {
     match stack.last_mut() {
         Some(parent) => {
             if let Some(XmlNode::Element { children, .. }) = Some(parent) {
@@ -124,7 +124,7 @@ fn push_node(stack: &mut Vec<XmlNode>, root: &mut Option<XmlNode>, node: XmlNode
     }
 }
 
-fn push_text(stack: &mut Vec<XmlNode>, root: &mut Option<XmlNode>, text: String) -> Option<()> {
+fn push_text(stack: &mut [XmlNode], root: &mut Option<XmlNode>, text: String) -> Option<()> {
     push_node(stack, root, XmlNode::Text(text))
 }
 
@@ -292,7 +292,7 @@ pub fn render_field(bytes: Option<&[u8]>, format: RenderFormat, limit_bytes: u64
         .unwrap_or(false);
     let xml_parsed = text
         .as_deref()
-        .and_then(|t| parse_xml_tree(t))
+        .and_then(parse_xml_tree)
         .map(|root| {
             let mut out = String::new();
             render_xml_node(&root, 0, &mut out);
