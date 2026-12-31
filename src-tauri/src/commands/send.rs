@@ -1,13 +1,15 @@
 //! 消息发送命令（02 §7.3 #28–#31；SEND-01、03~07）。
 
-use km_core::constants::{ADMIN_OP_TIMEOUT, SEND_FILE_MAX_BYTES};
+use km_core::constants::{ADMIN_OP_TIMEOUT, SEND_FILE_MAX_BYTES, TEXT_FILE_MAX_BYTES};
 use km_core::error::{ErrorCode, KmError, KmResult};
 use km_core::model::{
-    BatchFailure, BatchSendRequest, BatchSendResult, BinaryFormat, BinaryInput, JobPhase, JobRef,
-    LoadedFile, SendFileField, SendFileLoadRequest, SendResult, SingleSendRequest,
+    BatchFailure, BatchSendRequest, BatchSendResult, BinaryFormat, BinaryInput,
+    FileLoadTextRequest, JobPhase, JobRef, LoadedFile, LoadedTextFile, SendFileField,
+    SendFileLoadRequest, SendResult, SingleSendRequest,
 };
 use km_core::rules::validate::{
-    validate_batch_request, validate_job_id, validate_single_send_request,
+    validate_batch_request, validate_file_load_text_request, validate_job_id,
+    validate_single_send_request,
 };
 use km_kafka::admin;
 use km_kafka::produce::{BatchLineInput, PreparedHeader, PreparedRecord};
@@ -368,5 +370,74 @@ pub async fn send_file_load(
         path,
         size_bytes,
         preview,
+    })
+}
+
+fn text_file_too_large_err(path: &str, size: u64) -> KmError {
+    KmError::new(
+        ErrorCode::FileTooLarge,
+        format!(
+            "文件过大（{size} 字节），超过上限 {} MiB",
+            TEXT_FILE_MAX_BYTES / (1024 * 1024)
+        ),
+    )
+    .field("path")
+    .hint("文件过大，请分批发送或拆分文件")
+    .raw(format!("{path}: {size} bytes"))
+}
+
+/// v1.3 增补⑤（#35 file_load_text，OPT-01 批量发送导入文本文件）：
+/// 同步命令、无暂存状态、幂等；剥离 BOM 并把 CRLF/CR 规范化为 LF，sizeBytes 为原文件字节数。
+#[tauri::command]
+pub async fn file_load_text(req: FileLoadTextRequest) -> KmResult<LoadedTextFile> {
+    validate_file_load_text_request(&req)?;
+    let path = req.path.trim().to_string();
+    let path_for_task = path.clone();
+    let (size_bytes, text) = tokio::task::spawn_blocking(move || -> KmResult<(u64, String)> {
+        let meta = std::fs::metadata(&path_for_task).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => {
+                KmError::new(ErrorCode::FileIo, format!("文件不存在：{path_for_task}"))
+                    .field("path")
+                    .hint("请检查路径是否存在、可读")
+            }
+            _ => KmError::new(ErrorCode::FileIo, format!("无法读取文件：{path_for_task}"))
+                .field("path")
+                .hint("请检查路径是否存在、可读")
+                .raw(e.to_string()),
+        })?;
+        if !meta.is_file() {
+            return Err(KmError::invalid_input("请选择普通文件（不支持目录等）")
+                .field("path")
+                .hint("请选择一个本地文本文件")
+                .raw(path_for_task.clone()));
+        }
+        if meta.len() > TEXT_FILE_MAX_BYTES {
+            return Err(text_file_too_large_err(&path_for_task, meta.len()));
+        }
+        let bytes = std::fs::read(&path_for_task).map_err(|e| {
+            KmError::new(ErrorCode::FileIo, format!("无法读取文件：{path_for_task}"))
+                .field("path")
+                .hint("请检查路径是否存在、可读")
+                .raw(e.to_string())
+        })?;
+        if bytes.len() as u64 > TEXT_FILE_MAX_BYTES {
+            return Err(text_file_too_large_err(&path_for_task, bytes.len() as u64));
+        }
+        let size_bytes = bytes.len() as u64;
+        let text =
+            km_core::rules::content_type::normalize_text_file_bytes(&bytes).ok_or_else(|| {
+                KmError::new(ErrorCode::FormatError, "文件内容不是合法的 UTF-8 文本")
+                    .field("path")
+                    .hint("请选择 UTF-8 编码的文本文件")
+                    .raw(path_for_task.clone())
+            })?;
+        Ok((size_bytes, text))
+    })
+    .await
+    .map_err(join_err)??;
+    Ok(LoadedTextFile {
+        path,
+        size_bytes,
+        text,
     })
 }

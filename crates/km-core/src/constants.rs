@@ -32,3 +32,5 @@ pub const TOPIC_READY_RETRY_INTERVAL: Duration = Duration::from_millis(500);
 pub const EXPORT_MAX_RECORDS: u32 = 10_000;
 /// OPT-06 文件加载发送单文件上限：16 MiB（02 v1.3 §8.5）
 pub const SEND_FILE_MAX_BYTES: u64 = 16 * 1024 * 1024;
+/// v1.3 增补⑤ OPT-01：file_load_text 批量导入文本文件上限：4 MiB
+pub const TEXT_FILE_MAX_BYTES: u64 = 4 * 1024 * 1024;

@@ -41,6 +41,11 @@ export const commands = {
 	messagesSort: (req: SortRequest, options?: InvokeOptions) => __TAURI_INVOKE<SortResult>("messages_sort", { req }, options),
 	/** OPT-06 文件加载发送（#34）：读取本地文件一次并暂存到该 job_id 名下（内存），返回 fileId 句柄与 2 KiB 预览。 */
 	sendFileLoad: (req: SendFileLoadRequest, options?: InvokeOptions) => __TAURI_INVOKE<LoadedFile>("send_file_load", { req }, options),
+	/**
+	 * v1.3 增补⑤（#35 file_load_text，OPT-01 批量发送导入文本文件）：
+	 * 同步命令、无暂存状态、幂等；剥离 BOM 并把 CRLF/CR 规范化为 LF，sizeBytes 为原文件字节数。
+	 */
+	fileLoadText: (req: FileLoadTextRequest, options?: InvokeOptions) => __TAURI_INVOKE<LoadedTextFile>("file_load_text", { req }, options),
 };
 
 /** Events */
@@ -266,6 +271,11 @@ export type FieldPreview = {
 
 export type FieldRef = { kind: "key" } | { kind: "value" } | { kind: "header"; index: number };
 
+/**  v1.3 增补⑤（OPT-01，命令 #35）：批量发送导入文本文件。 */
+export type FileLoadTextRequest = {
+	path: string,
+};
+
 export type FilterCriteria = {
 	fields: FilterField[],
 	mode: FilterMode,
@@ -364,6 +374,12 @@ export type LoadedFile = {
 	path: string,
 	sizeBytes: number,
 	preview: FieldPreview,
+};
+
+export type LoadedTextFile = {
+	path: string,
+	sizeBytes: number,
+	text: string,
 };
 
 export type LogLevel = "info" | "debug";

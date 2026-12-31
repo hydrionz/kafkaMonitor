@@ -84,6 +84,26 @@ pub fn decode_hex_text(text: &str) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
+/// v1.3 增补⑤（#35 file_load_text）：UTF-8 文本文件规范化。
+/// 非法 UTF-8 → None；剥离文件头 UTF-8 BOM（U+FEFF）；`\r\n` 与 `\r` 规范化为 `\n`。
+pub fn normalize_text_file_bytes(bytes: &[u8]) -> Option<String> {
+    let bytes = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(bytes);
+    let text = std::str::from_utf8(bytes).ok()?;
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\r' {
+            if chars.peek() == Some(&'\n') {
+                chars.next();
+            }
+            out.push('\n');
+        } else {
+            out.push(c);
+        }
+    }
+    Some(out)
+}
+
 pub fn preview_field(bytes: Option<&[u8]>) -> FieldPreview {
     preview_field_limited(bytes, PREVIEW_MAX_BYTES)
 }

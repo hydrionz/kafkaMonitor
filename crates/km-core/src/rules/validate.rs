@@ -6,8 +6,8 @@ use crate::constants::{
 };
 use crate::error::{ErrorCode, KmError, KmResult};
 use crate::model::{
-    BatchSendRequest, ConnectionDraft, CreateTopicRequest, FetchRequest, FetchStart, SaslConfig,
-    SecurityProtocol, Settings, SettingsPatch, TlsConfig,
+    BatchSendRequest, ConnectionDraft, CreateTopicRequest, FetchRequest, FetchStart,
+    FileLoadTextRequest, SaslConfig, SecurityProtocol, Settings, SettingsPatch, TlsConfig,
 };
 
 pub fn is_uuid_v4(s: &str) -> bool {
@@ -475,6 +475,17 @@ pub fn validate_single_send_request(req: &crate::model::SingleSendRequest) -> Km
     }
     if req.topic.trim().is_empty() {
         return Err(KmError::invalid_input("缺少 topic").field("topic"));
+    }
+    Ok(())
+}
+
+/// v1.3 增补⑤（#35 file_load_text）：path 必须为绝对路径（相对/空 → invalid_input，field="path"）。
+pub fn validate_file_load_text_request(req: &FileLoadTextRequest) -> KmResult<()> {
+    let path = req.path.trim();
+    if path.is_empty() || !std::path::Path::new(path).is_absolute() {
+        return Err(KmError::invalid_input("文件路径必须为绝对路径")
+            .field("path")
+            .hint("请通过「选择文件」对话框或拖拽选择本地文件"));
     }
     Ok(())
 }

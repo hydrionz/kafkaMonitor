@@ -771,6 +771,20 @@ pub struct LoadedFile {
     pub preview: FieldPreview,
 }
 
+/// v1.3 增补⑤（OPT-01，命令 #35）：批量发送导入文本文件。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct FileLoadTextRequest {
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedTextFile {
+    pub path: String,
+    pub size_bytes: u64,
+    pub text: String,
+}
+
 // ---------------------------------------------------------------------------
 // 消息发送
 // ---------------------------------------------------------------------------

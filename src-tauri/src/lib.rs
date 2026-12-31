@@ -52,6 +52,7 @@ fn builder() -> Builder<tauri::Wry> {
             commands::messages::messages_export,
             commands::messages::messages_sort,
             commands::send::send_file_load,
+            commands::send::file_load_text,
         ])
         .events(collect_events![
             events::ConnectionStatusEvent,
