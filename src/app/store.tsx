@@ -107,6 +107,7 @@ export type AppState = {
   refreshTick: number;
   sidebarWidth: number;
   detailRatio: number;
+  columnWidths: Record<string, Record<string, number>>;
 };
 
 const DEFAULT_PREFS: TopicPrefs = { keyContentType: "auto", valueContentType: "auto" };
@@ -143,6 +144,7 @@ class AppStore {
     refreshTick: 0,
     sidebarWidth: 280,
     detailRatio: DEFAULT_DETAIL_RATIO,
+    columnWidths: {},
   };
 
   private listeners = new Set<() => void>();
@@ -150,6 +152,7 @@ class AppStore {
   private started = false;
   private toastSeq = 0;
   private tabSeq = 0;
+  private columnSaveTimer: number | null = null;
 
   subscribe = (cb: () => void): (() => void) => {
     this.listeners.add(cb);
@@ -181,6 +184,16 @@ class AppStore {
         if (typeof sw === "number" && Number.isFinite(sw)) this.setSidebarWidthLive(Math.max(210, Math.min(460, sw)));
         const dr = ui?.detailRatio;
         if (typeof dr === "number" && Number.isFinite(dr)) this.state.detailRatio = Math.max(0.2, Math.min(0.8, dr));
+        const cw: Record<string, Record<string, number>> = {};
+        for (const [pageKey, cols] of Object.entries(ui?.columnWidths ?? {})) {
+          if (!cols || typeof cols !== "object") continue;
+          const row: Record<string, number> = {};
+          for (const [col, w] of Object.entries(cols)) {
+            if (typeof w === "number" && Number.isFinite(w)) row[col] = w;
+          }
+          cw[pageKey] = row;
+        }
+        this.state.columnWidths = cw;
       } catch {
         /* ui-state 读取失败：使用默认侧栏宽度 */
       }
@@ -346,11 +359,22 @@ class AppStore {
         window: { width: window.innerWidth, height: window.innerHeight, x: null, y: null, maximized: false },
         sidebarWidth: this.state.sidebarWidth,
         detailRatio: this.state.detailRatio,
-        columnWidths: {},
+        columnWidths: this.state.columnWidths,
       });
     } catch {
       /* ui-state 写入失败不影响使用（非关键路径） */
     }
+  }
+
+  // 列宽变更：防抖 350ms 后落盘 ui_state.columnWidths（按页面键区分，不同 Topic/分区互不串扰）
+  setColumnWidths(pageKey: string, widths: Record<string, number>): void {
+    this.state.columnWidths = { ...this.state.columnWidths, [pageKey]: { ...widths } };
+    this.emit();
+    if (this.columnSaveTimer != null) window.clearTimeout(this.columnSaveTimer);
+    this.columnSaveTimer = window.setTimeout(() => {
+      this.columnSaveTimer = null;
+      void this.saveUiState();
+    }, 350);
   }
 
   setDetailRatio(ratio: number): void {

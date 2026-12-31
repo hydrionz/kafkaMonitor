@@ -1,6 +1,7 @@
 // P-04 消息数据页（Topic 级 / 分区级统一组件）：读取条、过滤栏、消息列表、详情面板（Key/Value/Headers 查看器）、空/加载/错误/取消态。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import { useVirtualizer } from "@tanstack/react-virtual";
 import { appStore, useAppState, DEFAULT_DETAIL_RATIO } from "../../app/store";
 import { useRefresh, type ViewProps } from "../../app/hooks";
 import { Icon } from "../../app/icons";
@@ -48,6 +49,31 @@ const RENDER_FORMATS: [DisplayFormat, string][] = [
   ["json", "JSON"],
   ["xml", "XML"],
 ];
+
+// OPT-02：虚拟滚动与列宽（02 §5.6/§6.1：固定行高 28px、overscan 10、列宽 60–800px，键为页面键 + 列名）
+type ColId = "partition" | "offset" | "key" | "value" | "timestamp" | "headers";
+type ColWidths = Record<ColId, number>;
+const COL_DEFS: { id: ColId; label: string; def: number }[] = [
+  { id: "partition", label: "Partition", def: 66 },
+  { id: "offset", label: "Offset", def: 84 },
+  { id: "key", label: "Key", def: 170 },
+  { id: "value", label: "Value", def: 320 },
+  { id: "timestamp", label: "Timestamp", def: 186 },
+  { id: "headers", label: "Headers", def: 140 },
+];
+const COL_MIN_W = 60;
+const COL_MAX_W = 800;
+const ROW_HEIGHT_PX = 28;
+const HEADER_HEIGHT_PX = 28;
+
+function widthsFor(stored: Record<string, number> | undefined): ColWidths {
+  const out = {} as ColWidths;
+  for (const c of COL_DEFS) {
+    const v = stored?.[c.id];
+    out[c.id] = typeof v === "number" && Number.isFinite(v) ? Math.min(COL_MAX_W, Math.max(COL_MIN_W, v)) : c.def;
+  }
+  return out;
+}
 
 function pickInitialFormat(pref: ContentType, textRendered: RenderedField): DisplayFormat {
   if (pref === "hex") return "hex";
@@ -499,6 +525,80 @@ export function DataView({ tab, active }: ViewProps) {
   const tsFormat = settings?.timestampFormat ?? "yyyy-MM-dd HH:mm:ss.SSS";
 
   // -------------------------------------------------------------------------
+  // OPT-02 虚拟滚动（@tanstack/react-virtual，固定行高 28px / overscan 10）与列宽拖拽记忆
+  // -------------------------------------------------------------------------
+  const columnKey = isPartition
+    ? "partition-data:" + connId + ":" + topic + ":" + partition
+    : "topic-data:" + connId + ":" + topic;
+  const listRef = useRef<HTMLDivElement>(null);
+  const [listWidth, setListWidth] = useState(0);
+  const [colWidths, setColWidths] = useState<ColWidths>(() => widthsFor(st.columnWidths[columnKey]));
+  const colWidthsRef = useRef(colWidths);
+  colWidthsRef.current = colWidths;
+  const [colResizing, setColResizing] = useState(false);
+  const colResizeRef = useRef<{ id: ColId; startX: number; startW: number; scale: number } | null>(null);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    const update = () => setListWidth(el.clientWidth);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const cols = useMemo(() => COL_DEFS.filter((c) => !isPartition || c.id !== "partition"), [isPartition]);
+  const sumBaseW = cols.reduce((a, c) => a + colWidths[c.id], 0);
+  const layoutW = Math.max(sumBaseW, listWidth);
+  const widthScale = layoutW / sumBaseW;
+  const gridTemplate = cols.map((c) => (colWidths[c.id] * widthScale).toFixed(2) + "px").join(" ");
+
+  const startColResize = (e: ReactPointerEvent<HTMLSpanElement>, id: ColId) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* 指针捕获不可用（合成事件）时后续事件仍可由元素继续拖动 */
+    }
+    colResizeRef.current = { id, startX: e.clientX, startW: colWidthsRef.current[id], scale: widthScale };
+    setColResizing(true);
+  };
+  const moveColResize = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    const d = colResizeRef.current;
+    if (!d) return;
+    const w = Math.min(COL_MAX_W, Math.max(COL_MIN_W, Math.round(d.startW + (e.clientX - d.startX) / d.scale)));
+    setColWidths((prev) => (prev[d.id] === w ? prev : { ...prev, [d.id]: w }));
+  };
+  const endColResize = (e: ReactPointerEvent<HTMLSpanElement>) => {
+    if (!colResizeRef.current) return;
+    colResizeRef.current = null;
+    setColResizing(false);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    appStore.setColumnWidths(columnKey, { ...colWidthsRef.current });
+  };
+
+  const showTable = !!datasetId && rows.length > 0 && !(filterActive && matched !== null && matched.length === 0);
+  const rowVirtualizer = useVirtualizer({
+    count: showTable ? visibleIndices.length : 0,
+    getScrollElement: () => listRef.current,
+    estimateSize: () => ROW_HEIGHT_PX,
+    overscan: 10,
+    scrollMargin: HEADER_HEIGHT_PX,
+    getItemKey: (i) => visibleIndices[i] ?? i,
+  });
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [datasetId]);
+
+  // -------------------------------------------------------------------------
   // JSX 片段
   // -------------------------------------------------------------------------
   const isEmptyDataset = !!datasetId && rows.length === 0;
@@ -538,19 +638,34 @@ export function DataView({ tab, active }: ViewProps) {
     );
   } else {
     listBody = (
-      <table className="table msg-table">
-        <thead>
-          <tr>
-            {!isPartition && <th className="col-p">Partition</th>}
-            <th className="col-o">Offset</th>
-            <th className="col-k">Key</th>
-            <th className="col-v">Value</th>
-            <th className="col-t">Timestamp</th>
-            <th className="col-h">Headers</th>
-          </tr>
-        </thead>
-        <tbody>
-          {visibleIndices.map((idx) => {
+      <div
+        className={"msg-table" + (colResizing ? " col-resizing" : "")}
+        role="table"
+        aria-label="消息列表"
+        style={{ width: layoutW.toFixed(2) + "px" }}
+      >
+        <div className="msg-head" role="row" style={{ gridTemplateColumns: gridTemplate }}>
+          {cols.map((c) => (
+            <div key={c.id} role="columnheader" className={"mhead col-" + c.id}>
+              <span className="mhead-label">{c.label}</span>
+              <span
+                className="col-resizer"
+                role="separator"
+                aria-orientation="vertical"
+                aria-label={"调整 " + c.label + " 列宽"}
+                title="拖动调整列宽"
+                onPointerDown={(e) => startColResize(e, c.id)}
+                onPointerMove={moveColResize}
+                onPointerUp={endColResize}
+                onPointerCancel={endColResize}
+                onClick={(e) => e.stopPropagation()}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="msg-body" role="rowgroup" style={{ height: Math.max(0, rowVirtualizer.getTotalSize() - HEADER_HEIGHT_PX) }}>
+          {rowVirtualizer.getVirtualItems().map((vi) => {
+            const idx = visibleIndices[vi.index];
             const r = rows[idx];
             if (!r) return null;
             const kd = displayPreview(r.key, prefs.keyContentType);
@@ -560,9 +675,11 @@ export function DataView({ tab, active }: ViewProps) {
             const kTitle = r.key.isNull ? "null（Key 为空）" : r.key.preview.replace(/\s+/g, " ").slice(0, 400) + (r.key.truncated ? " …（超过 2 KiB 预览上限，已截断）" : "");
             const vTitle = r.value.isNull ? "null（墓碑消息）" : r.value.preview.replace(/\s+/g, " ").slice(0, 400) + (r.value.truncated ? " …（超过 2 KiB 预览上限，已截断）" : "");
             return (
-              <tr
-                key={idx}
+              <div
+                key={vi.key}
+                role="row"
                 className={"msg-row" + (sel ? " selected" : "")}
+                style={{ gridTemplateColumns: gridTemplate, height: ROW_HEIGHT_PX, transform: "translateY(" + (vi.start - HEADER_HEIGHT_PX) + "px)" }}
                 tabIndex={0}
                 aria-selected={sel}
                 onClick={() => void selectRow(idx)}
@@ -573,29 +690,37 @@ export function DataView({ tab, active }: ViewProps) {
                   }
                 }}
               >
-                {!isPartition && <td className="col-p mono">{r.partition}</td>}
-                <td className="col-o mono">{r.offset}</td>
-                <td className={"col-k mono" + (kd.isNull ? " nullcell" : "")}>
+                {!isPartition && (
+                  <div role="cell" className="mcell col-p mono">
+                    {r.partition}
+                  </div>
+                )}
+                <div role="cell" className="mcell col-o mono">
+                  {r.offset}
+                </div>
+                <div role="cell" className={"mcell col-k mono" + (kd.isNull ? " nullcell" : "")}>
                   <span className={"cell-ell" + (kd.trunc ? " trunc" : "")} title={kTitle}>
                     {kd.isNull ? <i>null</i> : kd.text}
                   </span>
-                </td>
-                <td className={"col-v mono" + (vd.isNull ? " nullcell" : "")}>
+                </div>
+                <div role="cell" className={"mcell col-v mono" + (vd.isNull ? " nullcell" : "")}>
                   <span className={"cell-ell" + (vd.trunc ? " trunc" : "")} title={vTitle}>
                     {vd.isNull ? <i>null</i> : vd.text}
                   </span>
-                </td>
-                <td className="col-t mono">{fmtTs(r.timestampMs, tsFormat)}</td>
-                <td className="col-h">
+                </div>
+                <div role="cell" className="mcell col-t mono">
+                  {fmtTs(r.timestampMs, tsFormat)}
+                </div>
+                <div role="cell" className="mcell col-h">
                   <span className="cell-ell" title={hd.title}>
                     {hd.text}
                   </span>
-                </td>
-              </tr>
+                </div>
+              </div>
             );
           })}
-        </tbody>
-      </table>
+        </div>
+      </div>
     );
   }
 
@@ -1097,7 +1222,7 @@ export function DataView({ tab, active }: ViewProps) {
       )}
 
       <div className={"dv-split" + (splitResizing ? " resizing" : "")} ref={splitRef}>
-        <div className="card dv-list" style={{ flex: (1 - detailRatio) * 100 + " 1 0" }}>
+        <div className={"card dv-list" + (colResizing ? " col-resizing" : "")} ref={listRef} style={{ flex: (1 - detailRatio) * 100 + " 1 0" }}>
           {listBody}
         </div>
         <div
