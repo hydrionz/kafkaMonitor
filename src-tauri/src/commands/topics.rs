@@ -65,10 +65,9 @@ pub async fn topic_create(
             return Err(e);
         }
     };
-    let configs = match admin::describe_topic_configs(&session, &topic, ADMIN_OP_TIMEOUT).await {
-        Ok(c) => c,
-        Err(_) => Vec::new(),
-    };
+    let configs = admin::describe_topic_configs(&session, &topic, ADMIN_OP_TIMEOUT)
+        .await
+        .unwrap_or_default();
     state.note_ok(&app, &connection_id);
     Ok(admin::assemble_topic_properties(base, configs))
 }
