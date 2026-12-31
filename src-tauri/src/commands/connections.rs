@@ -81,7 +81,7 @@ fn check_tls_files(draft: &ConnectionDraft) -> KmResult<()> {
             return Err(
                 KmError::invalid_input(format!("{label}不可读：{}", p.display()))
                     .field(field)
-                    .hint("请确认路径存在且为 PEM 格式（Q-16：MVP 仅支持 PEM）"),
+                    .hint("请确认路径存在且为 PEM 格式"),
             );
         }
     }
@@ -161,7 +161,7 @@ pub fn connection_save(
         events::emit_app_notice(
             &app,
             NoticeLevel::Warn,
-            "操作系统凭据库不可用：密码仅本次会话有效，不会被保存（BR-C08 / EX-21）",
+            "操作系统凭据库不可用：密码仅本次会话有效，不会被保存",
             Some("连接配置已保存；下次连接或测试时需重新输入密码".to_string()),
         );
     }

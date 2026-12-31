@@ -66,7 +66,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::AuthorizationFailed,
                     "无权限（authorization failed）",
-                    "请联系管理员授权，或更换具有权限的凭据后重试（EX-06）",
+                    "请联系管理员授权，或更换具有权限的凭据后重试",
                     false,
                     &raw,
                 );
@@ -79,7 +79,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::AuthFailed,
                     "认证失败：请检查用户名、密码与 SASL 机制",
-                    "确认用户名 / 密码正确，且机制与服务端配置一致（EX-05）",
+                    "确认用户名 / 密码正确，且机制与服务端配置一致",
                     true,
                     &raw,
                 );
@@ -88,7 +88,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::TlsError,
                     "TLS 证书校验失败或握手失败",
-                    "请检查 CA 证书（PEM）、客户端证书 / 私钥与主机名校验设置（EX-04）",
+                    "请检查 CA 证书（PEM）、客户端证书 / 私钥与主机名校验设置",
                     false,
                     &raw,
                 );
@@ -97,7 +97,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::TopicNotFound,
                     "Topic 不存在或已被删除",
-                    "请刷新 Topic 列表后重试（EX-08）",
+                    "请刷新 Topic 列表后重试",
                     true,
                     &raw,
                 );
@@ -114,8 +114,8 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             K::TopicAlreadyExists => {
                 return mk(
                     ErrorCode::TopicAlreadyExists,
-                    "Topic 已存在（TOPIC_ALREADY_EXISTS）",
-                    "请更换名称后重试（EX-18）",
+                    "Topic 已存在",
+                    "请更换名称后重试",
                     false,
                     &raw,
                 );
@@ -123,7 +123,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             K::InvalidTopic => {
                 return mk(
                     ErrorCode::InvalidTopic,
-                    "Topic 名称非法（INVALID_TOPIC_EXCEPTION）",
+                    "Topic 名称非法",
                     "仅允许 a-zA-Z0-9._-，长度 1–249",
                     false,
                     &raw,
@@ -132,7 +132,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             K::InvalidPartitions => {
                 return mk(
                     ErrorCode::InvalidPartitionCount,
-                    "分区数非法（INVALID_PARTITIONS）",
+                    "分区数非法",
                     "分区数必须为 ≥1 的整数",
                     false,
                     &raw,
@@ -141,7 +141,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             K::InvalidReplicationFactor => {
                 return mk(
                     ErrorCode::InvalidReplicationFactor,
-                    "副本数超出可用 Broker 数（INVALID_REPLICATION_FACTOR）",
+                    "副本数超出可用 Broker 数",
                     "请将副本数调整为 1–可用 Broker 数",
                     false,
                     &raw,
@@ -150,8 +150,8 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             K::MessageSizeTooLarge | K::MessageBatchTooLarge => {
                 return mk(
                     ErrorCode::MessageTooLarge,
-                    "消息超过 Broker 限制（MSG_SIZE_TOO_LARGE）",
-                    "请减小消息内容或拆分后重试（EX-16）",
+                    "消息超过 Broker 限制",
+                    "请减小消息内容或拆分后重试",
                     false,
                     &raw,
                 );
@@ -159,8 +159,8 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             K::OffsetOutOfRange => {
                 return mk(
                     ErrorCode::OffsetOutOfRange,
-                    "请求的 offset 越界（OFFSET_OUT_OF_RANGE）",
-                    "请修正起始 offset 后重试（EX-09）",
+                    "请求的 offset 越界",
+                    "请修正起始 offset 后重试",
                     false,
                     &raw,
                 );
@@ -169,7 +169,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::BrokerUnavailable,
                     "全部 Broker 不可用",
-                    "请检查集群状态与网络连通性后重试（EX-07）",
+                    "请检查集群状态与网络连通性后重试",
                     true,
                     &raw,
                 );
@@ -178,7 +178,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::BrokerUnavailable,
                     "分区 Leader 暂不可用（可能刚创建或正在切主）",
-                    "请稍后重试；新建 Topic 后元数据就绪需要短暂等待（EX-18）",
+                    "请稍后重试；新建 Topic 后元数据就绪需要短暂等待",
                     true,
                     &raw,
                 );
@@ -187,7 +187,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::SendTimeout,
                     "发送超时：Broker 未确认",
-                    "可重试；确认 Broker 可用性与发送超时设置（BR-S05）",
+                    "可重试；确认 Broker 可用性与发送超时设置",
                     true,
                     &raw,
                 );
@@ -197,21 +197,21 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                     Stage::Fetch => mk(
                         ErrorCode::FetchTimeout,
                         "拉取超时（15s）",
-                        "已保留上一次成功加载的结果，可重试（EX-12）",
+                        "已保留上一次成功加载的结果，可重试",
                         true,
                         &raw,
                     ),
                     Stage::Produce => mk(
                         ErrorCode::SendTimeout,
                         "发送超时：Broker 未确认",
-                        "可重试；确认 Broker 可用性与发送超时设置（BR-S05）",
+                        "可重试；确认 Broker 可用性与发送超时设置",
                         true,
                         &raw,
                     ),
                     _ => mk(
                         ErrorCode::ConnectionTimeout,
                         "请求超时：Broker 未在超时时间内响应",
-                        "请检查网络、防火墙或地址端口（EX-03）",
+                        "请检查网络、防火墙或地址端口",
                         true,
                         &raw,
                     ),
@@ -226,7 +226,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
                 return mk(
                     ErrorCode::BrokerUnavailable,
                     "消费组协调器暂不可用，请稍后重试",
-                    "消费组可能正在重平衡或协调器切换中，请稍后重试（EX-20）",
+                    "消费组可能正在重平衡或协调器切换中，请稍后重试",
                     true,
                     &raw,
                 );
@@ -261,7 +261,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
         return mk(
             ErrorCode::DnsFailure,
             "无法解析主机，请检查地址与网络 / DNS",
-            "确认主机名拼写正确且可被 DNS 解析（EX-02）",
+            "确认主机名拼写正确且可被 DNS 解析",
             true,
             &raw,
         );
@@ -270,7 +270,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
         return mk(
             ErrorCode::ConnectionRefused,
             "连接被拒绝（Connection refused）",
-            "确认 Broker 进程已启动并监听该端口（EX-03）",
+            "确认 Broker 进程已启动并监听该端口",
             true,
             &raw,
         );
@@ -280,21 +280,21 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
             Stage::Fetch => mk(
                 ErrorCode::FetchTimeout,
                 "拉取超时（15s）",
-                "已保留上一次成功加载的结果，可重试（EX-12）",
+                "已保留上一次成功加载的结果，可重试",
                 true,
                 &raw,
             ),
             Stage::Produce => mk(
                 ErrorCode::SendTimeout,
                 "发送超时：Broker 未确认",
-                "可重试；确认 Broker 可用性与发送超时设置（BR-S05）",
+                "可重试；确认 Broker 可用性与发送超时设置",
                 true,
                 &raw,
             ),
             _ => mk(
                 ErrorCode::ConnectionTimeout,
                 "连接超时，请检查网络、防火墙或地址端口",
-                "确认地址端口可达后重试（EX-03）；可在设置中调整连接超时",
+                "确认地址端口可达后重试；可在设置中调整连接超时",
                 true,
                 &raw,
             ),
@@ -304,7 +304,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
         return mk(
             ErrorCode::AuthFailed,
             "认证失败：请检查用户名、密码与 SASL 机制",
-            "确认用户名 / 密码正确，且机制与服务端配置一致（EX-05）",
+            "确认用户名 / 密码正确，且机制与服务端配置一致",
             true,
             &raw,
         );
@@ -313,7 +313,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
         return mk(
             ErrorCode::TlsError,
             "TLS 证书校验失败或握手失败",
-            "请检查 CA 证书（PEM）、客户端证书 / 私钥与主机名校验设置（EX-04）",
+            "请检查 CA 证书（PEM）、客户端证书 / 私钥与主机名校验设置",
             false,
             &raw,
         );
@@ -325,7 +325,7 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
         return mk(
             ErrorCode::BrokerUnavailable,
             "无法连接 Broker（连接中断或全部 Broker 不可用）",
-            "请检查集群状态与网络连通性后重试（EX-07）",
+            "请检查集群状态与网络连通性后重试",
             true,
             &raw,
         );
@@ -333,5 +333,5 @@ fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets
     let msg = format!("操作失败：{raw}");
     KmError::new(ErrorCode::Unknown, msg)
         .raw(raw)
-        .hint("请重试；若持续失败请查看日志或联系管理员（EX-17）")
+        .hint("请重试；若持续失败请查看日志或联系管理员")
 }

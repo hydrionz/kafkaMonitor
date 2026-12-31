@@ -153,7 +153,7 @@ impl JobRegistry {
             }
             _ => Err(KmError::invalid_input("批量任务不存在或已关闭，请重新发送")
                 .field("job_id")
-                .hint("请重新发起批量发送（BR-S06）")),
+                .hint("请重新发起批量发送")),
         }
     }
 

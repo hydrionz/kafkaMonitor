@@ -176,7 +176,7 @@ pub fn init_state(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>
         events::emit_app_notice(
             &handle,
             NoticeLevel::Warn,
-            "操作系统凭据库不可用：密码仅本次会话有效，不会被保存（BR-C08 / EX-21）",
+            "操作系统凭据库不可用：密码仅本次会话有效，不会被保存",
             Some("请检查系统凭据服务（Windows 凭据管理器 / macOS Keychain / Linux Secret Service）".to_string()),
         );
     }

@@ -44,7 +44,7 @@ pub async fn message_send(
                 format!("{label}：Key 不能为空"),
             )
             .field(format!("header{i}"))
-            .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息（EX-14）"));
+            .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息"));
         }
         let field = format!("header{i}");
         let v = km_codec::parse::parse_binary_input(&h.value, &field, &format!("{label} 值"))?;

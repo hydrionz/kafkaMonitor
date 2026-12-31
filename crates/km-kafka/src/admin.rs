@@ -22,7 +22,7 @@ fn topic_not_found(topic: &str) -> KmError {
         format!("Topic「{topic}」不存在或已被删除"),
     )
     .field("topic")
-    .hint("请刷新 Topic 列表后重试（EX-08）")
+    .hint("请刷新 Topic 列表后重试")
 }
 
 fn topic_meta<'a>(
@@ -281,10 +281,10 @@ pub async fn create_topic(
             Err((_, RDKafkaErrorCode::TopicAlreadyExists)) => {
                 return Err(KmError::new(
                     ErrorCode::TopicAlreadyExists,
-                    format!("Topic「{}」已存在（TOPIC_ALREADY_EXISTS）", req.name),
+                    format!("Topic「{}」已存在", req.name),
                 )
                 .field("name")
-                .hint("请更换名称后重试（EX-18）"));
+                .hint("请更换名称后重试"));
             }
             Err((_, code)) => {
                 let mut e = session.map_code_err(code, Stage::Admin);
@@ -333,7 +333,7 @@ pub fn wait_topic_ready(session: &ClusterSession, topic: &str, timeout: Duration
             format!("新建 Topic「{topic}」的元数据尚未就绪"),
         )
         .retryable()
-        .hint("请稍后刷新 Topic 列表或属性重试（EX-18）")
+        .hint("请稍后刷新 Topic 列表或属性重试")
     }))
 }
 

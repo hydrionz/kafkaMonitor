@@ -60,7 +60,7 @@ fn topic_not_found_err(topic: &str) -> KmError {
         format!("Topic「{topic}」不存在或已被删除"),
     )
     .field("topic")
-    .hint("请刷新 Topic 列表后重试（EX-08）")
+    .hint("请刷新 Topic 列表后重试")
 }
 
 fn stored_from_msg(msg: &rdkafka::message::BorrowedMessage<'_>) -> StoredRecord {
@@ -302,7 +302,7 @@ pub fn fetch_messages(
     'outer: loop {
         if cancel.is_cancelled() {
             return Err(KmError::new(ErrorCode::Cancelled, "已取消拉取")
-                .hint("已保留上一次成功加载的结果（BR-M10）")
+                .hint("已保留上一次成功加载的结果")
                 .retryable());
         }
         if states.iter().all(|s| s.done) {
@@ -310,7 +310,7 @@ pub fn fetch_messages(
         }
         if Instant::now() >= deadline {
             return Err(KmError::new(ErrorCode::FetchTimeout, "拉取超时（15s）")
-                .hint("已保留上一次成功加载的结果，可重试（EX-12）")
+                .hint("已保留上一次成功加载的结果，可重试")
                 .retryable());
         }
         match consumer.poll(Duration::from_millis(100)) {

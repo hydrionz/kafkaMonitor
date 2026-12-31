@@ -137,7 +137,7 @@ pub fn validate_connection_draft(
     if let Err(msg) = validate_bootstrap_servers(&draft.bootstrap_servers) {
         return Err(KmError::invalid_input(msg)
             .field("bootstrapServers")
-            .hint("请修正表单后重试（EX-01）"));
+            .hint("请修正表单后重试"));
     }
     let is_sasl = matches!(
         draft.security_protocol,
@@ -162,7 +162,7 @@ pub fn validate_connection_draft(
             return Err(
                 KmError::invalid_input("请输入 SASL 密码（将存入操作系统凭据库）")
                     .field("saslPassword")
-                    .hint("凭据仅保存在操作系统凭据库，不落入配置文件（BR-C07）"),
+                    .hint("凭据仅保存在操作系统凭据库，不落入配置文件"),
             );
         }
     }
@@ -172,9 +172,9 @@ pub fn validate_connection_draft(
             let has_key = non_empty(&tls.client_key_path);
             if has_cert != has_key {
                 return Err(
-                    KmError::invalid_input("双向认证（mTLS）需同时提供客户端证书与私钥（BR-C04）")
+                    KmError::invalid_input("双向认证（mTLS）需同时提供客户端证书与私钥")
                         .field("clientKeyPath")
-                        .hint("客户端证书与私钥必须成对提供（PEM 格式，Q-16）"),
+                        .hint("客户端证书与私钥必须成对提供（PEM 格式）"),
                 );
             }
         }
@@ -305,7 +305,7 @@ pub fn validate_create_topic(req: &CreateTopicRequest, broker_count: Option<u32>
                 KmError::new(
                     ErrorCode::InvalidReplicationFactor,
                     format!(
-                        "副本数 {} 超出范围：可用 Broker 数为 {brokers}（INVALID_REPLICATION_FACTOR）",
+                        "副本数 {} 超出范围：可用 Broker 数为 {brokers}",
                         req.replication_factor
                     ),
                 )

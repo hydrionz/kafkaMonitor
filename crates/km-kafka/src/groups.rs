@@ -419,22 +419,20 @@ pub fn group_detail(session: &ClusterSession, group_id: &str) -> KmResult<GroupD
     if state.eq_ignore_ascii_case("PreparingRebalance") {
         notices.push(Notice {
             code: "PREPARING_REBALANCE".to_string(),
-            message: "消费组正在重平衡（PreparingRebalance），数据可能不完整，建议稍后刷新（EX-20）"
+            message: "消费组正在重平衡（PreparingRebalance），数据可能不完整，建议稍后刷新"
                 .to_string(),
         });
     }
     if member_count == 0 {
         notices.push(Notice {
             code: "NO_MEMBERS".to_string(),
-            message: "当前没有活跃成员（NO_MEMBERS）；已提交位点照常展示（BR-G04）".to_string(),
+            message: "当前没有活跃成员；已提交位点照常展示".to_string(),
         });
     }
     if no_commit > 0 {
         notices.push(Notice {
             code: "PARTITIONS_WITHOUT_COMMIT".to_string(),
-            message: format!(
-                "{no_commit} 个分区无已提交 offset（PARTITIONS_WITHOUT_COMMIT），不计入总 lag（BR-G02）"
-            ),
+            message: format!("{no_commit} 个分区无已提交 offset，不计入总 lag"),
         });
     }
     let summary = GroupSummary {

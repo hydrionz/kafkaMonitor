@@ -20,13 +20,13 @@ fn keyring_err(action: &str, e: keyring::Error) -> KmError {
             ErrorCode::KeyringUnavailable,
             "操作系统凭据库不可用：密码仅本次会话有效，不会被保存",
         )
-        .hint("请检查系统凭据服务（Windows 凭据管理器 / macOS Keychain / Linux Secret Service）；凭据库不可用时每次连接需重新输入（BR-C08 / EX-21）")
+        .hint("请检查系统凭据服务（Windows 凭据管理器 / macOS Keychain / Linux Secret Service）；凭据库不可用时每次连接需重新输入")
         .raw(format!("{action}: {inner}")),
         other => KmError::new(
             ErrorCode::KeyringUnavailable,
             format!("读写操作系统凭据库失败（{action}）"),
         )
-        .hint("请重试；凭据库不可用时密码仅本次会话有效（BR-C08 / EX-21）")
+        .hint("请重试；凭据库不可用时密码仅本次会话有效")
         .raw(other.to_string()),
     }
 }

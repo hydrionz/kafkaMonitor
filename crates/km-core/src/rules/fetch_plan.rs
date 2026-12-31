@@ -155,7 +155,7 @@ pub fn plan_fetch(
                     notices.push(mk_notice(
                         "OFFSET_CLAMPED",
                         format!(
-                            "请求的 offset {off} 小于分区 {p} 起始 offset {ls}，已自动从 {ls} 开始（EX-09）"
+                            "请求的 offset {off} 小于分区 {p} 起始 offset {ls}，已自动从 {ls} 开始"
                         ),
                     ));
                     windows.push(window(p, ls, le, ls, le, count, false));
@@ -163,7 +163,7 @@ pub fn plan_fetch(
                     notices.push(mk_notice(
                         "OFFSET_OUT_OF_RANGE",
                         format!(
-                            "分区 {p} 当前 offset 范围 [{ls}, {le})，请求的 offset {off} 无消息（EX-09）"
+                            "分区 {p} 当前 offset 范围 [{ls}, {le})，请求的 offset {off} 无消息"
                         ),
                     ));
                     windows.push(empty_window(p, ls, le, count));
@@ -181,7 +181,7 @@ pub fn plan_fetch(
                     _ => {
                         notices.push(mk_notice(
                             "NO_MESSAGES_AFTER",
-                            format!("分区 {p} 该时间之后没有消息（{ts} 起，EX-10）"),
+                            format!("分区 {p} 该时间之后没有消息（{ts} 起）"),
                         ));
                         windows.push(empty_window(p, ls, le, count));
                     }
@@ -196,7 +196,7 @@ pub fn plan_fetch(
                 if eprime <= ls {
                     notices.push(mk_notice(
                         "NO_MESSAGES_BEFORE",
-                        format!("分区 {p} 该时间之前没有消息（截止 {ts}，不含，EX-10）"),
+                        format!("分区 {p} 该时间之前没有消息（截止 {ts}，不含）"),
                     ));
                     windows.push(WindowPlan {
                         tail: true,
@@ -222,12 +222,10 @@ pub fn sort_key(single_partition: bool, partition: i32, offset: i64, timestamp_m
 }
 
 /// 实际返回少于请求（已到末尾/存在空洞）的信息提示（BR-M05）。
-pub fn actual_less_notice(partition: i32, actual: usize, requested: u32) -> Notice {
+pub fn actual_less_notice(partition: i32, actual: usize, _requested: u32) -> Notice {
     mk_notice(
         "ACTUAL_LESS_THAN_REQUESTED",
-        format!(
-            "分区 {partition} 实际返回 {actual} 条（每分区最多 {requested} 条；已到分区末尾或存在空洞，BR-M05）"
-        ),
+        format!("分区 {partition} 实际返回 {actual} 条"),
     )
 }
 
@@ -235,6 +233,6 @@ pub fn actual_less_notice(partition: i32, actual: usize, requested: u32) -> Noti
 pub fn memory_budget_notice() -> Notice {
     mk_notice(
         "MEMORY_BUDGET_HIT",
-        "已到内存预算上限（64 MiB），已停止拉取；请减少条数或缩小时间 / offset 范围（EX-26）",
+        "已到内存预算上限（64 MiB），已停止拉取；请减少条数或缩小时间 / offset 范围",
     )
 }

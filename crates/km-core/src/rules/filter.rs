@@ -41,7 +41,7 @@ impl CompiledFilter {
                     return Err(
                         KmError::new(ErrorCode::InvalidRegex, format!("正则表达式非法：{e}"))
                             .field("query")
-                            .hint("请修正表达式；采用 Rust regex 语法（线性时间，不支持环视与反向引用，Q-17）"),
+                            .hint("请修正表达式；采用 Rust regex 语法（线性时间，不支持环视与反向引用）"),
                     );
                 }
             },

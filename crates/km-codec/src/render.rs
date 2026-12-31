@@ -323,7 +323,7 @@ pub fn render_field(bytes: Option<&[u8]>, format: RenderFormat, limit_bytes: u64
             None => (
                 hex_fallback(),
                 false,
-                Some("内容不是可打印的 UTF-8 文本，已回退为 Hex 显示（BR-M07）".to_string()),
+                Some("内容不是可打印的 UTF-8 文本，已回退为 Hex 显示".to_string()),
             ),
         },
         RenderFormat::Hex => (hex_dump_limited(bytes, hex_cap), true, None),
@@ -343,7 +343,7 @@ pub fn render_field(bytes: Option<&[u8]>, format: RenderFormat, limit_bytes: u64
                         None => hex_fallback(),
                     },
                     false,
-                    Some("内容不是合法 JSON，无法美化显示（BR-M07）".to_string()),
+                    Some("内容不是合法 JSON，无法美化显示".to_string()),
                 ),
             }
         }
@@ -355,7 +355,7 @@ pub fn render_field(bytes: Option<&[u8]>, format: RenderFormat, limit_bytes: u64
                     None => hex_fallback(),
                 },
                 false,
-                Some("内容不是合法 XML，无法美化显示（BR-M07）".to_string()),
+                Some("内容不是合法 XML，无法美化显示".to_string()),
             ),
         },
     };

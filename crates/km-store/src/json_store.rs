@@ -34,7 +34,7 @@ fn write_error(file: &str, e: &std::io::Error) -> KmError {
         ErrorCode::ConfigWriteFailed,
         format!("写入配置文件失败：{file}"),
     )
-    .hint("请检查磁盘空间与配置目录写权限（EX-22）")
+    .hint("请检查磁盘空间与配置目录写权限")
     .raw(e.to_string())
 }
 
@@ -60,9 +60,9 @@ impl JsonStore {
         let backup_path = self.dir.join(&backup_name);
         let backed_up = fs::rename(path, &backup_path).is_ok();
         let message = if backed_up {
-            format!("配置文件 {file} 损坏或不可读，已备份为 {backup_name} 并降级为默认配置（EX-22）")
+            format!("配置文件 {file} 损坏或不可读，已备份为 {backup_name} 并降级为默认配置")
         } else {
-            format!("配置文件 {file} 损坏或不可读，已降级为默认配置（EX-22）")
+            format!("配置文件 {file} 损坏或不可读，已降级为默认配置")
         };
         LoadOutcome {
             value: T::default(),
@@ -118,7 +118,7 @@ impl JsonStore {
         fs::create_dir_all(&self.dir).map_err(|e| write_error(file, &e))?;
         let mut v = serde_json::to_value(value).map_err(|e| {
             KmError::new(ErrorCode::ConfigWriteFailed, format!("序列化配置失败：{file}"))
-                .hint("请检查配置内容后重试（EX-22）")
+                .hint("请检查配置内容后重试")
                 .raw(e.to_string())
         })?;
         if let Some(obj) = v.as_object_mut() {
@@ -129,7 +129,7 @@ impl JsonStore {
         }
         let text = serde_json::to_string_pretty(&v).map_err(|e| {
             KmError::new(ErrorCode::ConfigWriteFailed, format!("序列化配置失败：{file}"))
-                .hint("请检查配置内容后重试（EX-22）")
+                .hint("请检查配置内容后重试")
                 .raw(e.to_string())
         })?;
         let tmp = self.dir.join(format!("{file}.tmp"));

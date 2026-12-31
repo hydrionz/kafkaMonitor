@@ -14,7 +14,7 @@ pub fn parse_binary_input(input: &BinaryInput, field: &str, label: &str) -> KmRe
         BinaryFormat::Hex => decode_hex_text(&input.text).map(Some).map_err(|reason| {
             KmError::new(ErrorCode::FormatError, format!("{label}：{reason}"))
                 .field(field)
-                .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息（EX-14）")
+                .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息")
         }),
     }
 }

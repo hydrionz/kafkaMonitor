@@ -46,7 +46,7 @@ fn field_bytes(ds: &Dataset, index: usize, field: &FieldRef) -> KmResult<Option<
 
 fn file_io_err(path: &str, e: &std::io::Error) -> KmError {
     KmError::new(ErrorCode::FileIo, format!("保存文件失败：{path}"))
-        .hint("请检查路径是否存在、目录是否可写（EX-25）")
+        .hint("请检查路径是否存在、目录是否可写")
         .raw(e.to_string())
 }
 

@@ -20,7 +20,7 @@ fn batch_error(message: String, field: &str, line_no: Option<u32>) -> KmError {
         format!("批量发送校验未通过：{message}"),
     )
     .field(field)
-    .hint("任一行校验失败将整体不发送（BR-S03 / EX-14）");
+    .hint("任一行校验失败将整体不发送");
     if let Some(no) = line_no {
         err = err.line_no(no);
     }
