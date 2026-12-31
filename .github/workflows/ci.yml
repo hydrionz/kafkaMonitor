@@ -195,11 +195,16 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           pattern: kafka-monitor-*
-          path: release-assets
+          path: release-download
           merge-multiple: true
 
-      - name: List release assets
+      - name: Flatten and checksum release assets
         run: |
+          # upload-artifact@v4 上传多 glob 路径（Windows 的 msi+nsis、Linux 的 deb+rpm+appimage）时以最小公共祖先为根，
+          # 下载后会带 msi/ nsis/ deb/ rpm/ appimage/ 等子目录（单 glob 的 macOS 产物则直接在根）；
+          # 这里统一扁平化到 release-assets/，使下方 release files 的扁平 glob 与 sha256sum 都能命中
+          mkdir -p release-assets
+          find release-download -type f -exec mv -t release-assets {} +
           ls -l release-assets
           sha256sum release-assets/*
 
