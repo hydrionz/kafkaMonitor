@@ -110,38 +110,38 @@ pub fn topic_partitions(
         .fetch_metadata(Some(topic), timeout)
         .map_err(|e| session.map_kafka_err(&e, Stage::Admin))?;
     let t = topic_meta(&md, session, topic)?;
-    let mut parts: Vec<(i32, Option<i32>, Vec<i32>, Vec<i32>)> = t
+    let mut parts: Vec<PartitionInfo> = t
         .partitions()
         .iter()
-        .map(|p| {
-            let leader = if p.leader() >= 0 {
+        .map(|p| PartitionInfo {
+            partition: p.id(),
+            leader: if p.leader() >= 0 {
                 Some(p.leader())
             } else {
                 None
-            };
-            (p.id(), leader, p.replicas().to_vec(), p.isr().to_vec())
+            },
+            replicas: p.replicas().to_vec(),
+            isr: p.isr().to_vec(),
+            log_start: String::new(),
+            log_end: String::new(),
+            size_bytes: None,
         })
         .collect();
-    parts.sort_by_key(|x| x.0);
-    let targets: Vec<(String, i32)> = parts.iter().map(|(id, ..)| (topic.to_string(), *id)).collect();
+    parts.sort_by_key(|x| x.partition);
+    let targets: Vec<(String, i32)> = parts
+        .iter()
+        .map(|p| (topic.to_string(), p.partition))
+        .collect();
     let wm = fetch_watermarks_batch(session.client(), &targets, timeout);
-    let mut out = Vec::with_capacity(parts.len());
-    for (i, (id, leader, replicas, isr)) in parts.into_iter().enumerate() {
+    for (i, part) in parts.iter_mut().enumerate() {
         let (log_start, log_end) = match &wm[i] {
             Ok((low, high)) => (*low, *high),
             Err(e) => return Err(session.map_kafka_err(e, Stage::Admin)),
         };
-        out.push(PartitionInfo {
-            partition: id,
-            leader,
-            replicas,
-            isr,
-            log_start: log_start.to_string(),
-            log_end: log_end.to_string(),
-            size_bytes: None,
-        });
+        part.log_start = log_start.to_string();
+        part.log_end = log_end.to_string();
     }
-    Ok(out)
+    Ok(parts)
 }
 
 #[derive(Debug, Clone)]
@@ -275,36 +275,32 @@ pub async fn create_topic(
         .create_topics([&new_topic], &opts)
         .await
         .map_err(|e| session.map_kafka_err(&e, Stage::Admin))?;
-    for r in results {
-        match r {
-            Ok(_) => return Ok(()),
-            Err((_, RDKafkaErrorCode::TopicAlreadyExists)) => {
-                return Err(KmError::new(
-                    ErrorCode::TopicAlreadyExists,
-                    format!("Topic「{}」已存在", req.name),
-                )
-                .field("name")
-                .hint("请更换名称后重试"));
-            }
-            Err((_, code)) => {
-                let mut e = session.map_code_err(code, Stage::Admin);
-                match code {
-                    RDKafkaErrorCode::InvalidTopic => {
-                        e.field = Some("name".to_string());
-                    }
-                    RDKafkaErrorCode::InvalidPartitions => {
-                        e.field = Some("partitions".to_string());
-                    }
-                    RDKafkaErrorCode::InvalidReplicationFactor => {
-                        e.field = Some("replicationFactor".to_string());
-                    }
-                    _ => {}
+    match results.into_iter().next() {
+        Some(Ok(_)) => Ok(()),
+        Some(Err((_, RDKafkaErrorCode::TopicAlreadyExists))) => Err(KmError::new(
+            ErrorCode::TopicAlreadyExists,
+            format!("Topic「{}」已存在", req.name),
+        )
+        .field("name")
+        .hint("请更换名称后重试")),
+        Some(Err((_, code))) => {
+            let mut e = session.map_code_err(code, Stage::Admin);
+            match code {
+                RDKafkaErrorCode::InvalidTopic => {
+                    e.field = Some("name".to_string());
                 }
-                return Err(e);
+                RDKafkaErrorCode::InvalidPartitions => {
+                    e.field = Some("partitions".to_string());
+                }
+                RDKafkaErrorCode::InvalidReplicationFactor => {
+                    e.field = Some("replicationFactor".to_string());
+                }
+                _ => {}
             }
+            Err(e)
         }
+        None => Err(KmError::unknown("CreateTopics 未返回结果").retryable()),
     }
-    Err(KmError::unknown("CreateTopics 未返回结果").retryable())
 }
 
 /// 新建 Topic 后等待元数据/Leader 就绪（W0 04 §6.3：KRaft 元数据传播窗口，需短重试）。

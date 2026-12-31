@@ -82,8 +82,10 @@ pub struct BatchLineInput {
 pub struct BatchLineOutcome {
     pub line_no: u32,
     /// 成功：(partition, offset, timestampMs)
-    pub result: Result<(i32, i64, Option<i64>), KmError>,
+    pub result: LineOutcome,
 }
+
+type LineOutcome = Result<(i32, i64, Option<i64>), KmError>;
 
 /// 批量发送：先全部入队（`send_result`），再逐条 await delivery report；进度 ≥100 ms 节流、结束补一次。
 pub async fn send_batch_lines(
@@ -95,8 +97,7 @@ pub async fn send_batch_lines(
 ) -> Vec<BatchLineOutcome> {
     let n = lines.len();
     let total = n as u64;
-    let mut results: Vec<Option<Result<(i32, i64, Option<i64>), KmError>>> =
-        (0..n).map(|_| None).collect();
+    let mut results: Vec<Option<LineOutcome>> = (0..n).map(|_| None).collect();
     let producer = match session.producer() {
         Ok(p) => p,
         Err(e) => {

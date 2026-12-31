@@ -257,12 +257,10 @@ pub fn list_groups(session: &ClusterSession) -> KmResult<Vec<GroupSummary>> {
 
     // 3. 所有 group 已提交分区的 distinct 集合 → 一次性取水位（共享缓存）
     let mut all_targets: BTreeSet<(String, i32)> = BTreeSet::new();
-    for r in &fetched {
-        if let Ok(entries) = r {
-            for (t, p, off) in entries {
-                if off.is_some() && index.contains_key(t) {
-                    all_targets.insert((t.clone(), *p));
-                }
+    for entries in fetched.iter().flatten() {
+        for (t, p, off) in entries {
+            if off.is_some() && index.contains_key(t) {
+                all_targets.insert((t.clone(), *p));
             }
         }
     }

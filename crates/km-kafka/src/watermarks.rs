@@ -8,16 +8,17 @@ use km_core::constants::CONCURRENCY_CAP;
 use rdkafka::client::{Client, DefaultClientContext};
 use rdkafka::error::KafkaError;
 
+type WmResult = Result<(i64, i64), KafkaError>;
+
 pub fn fetch_watermarks_batch(
     client: &Client<DefaultClientContext>,
     targets: &[(String, i32)],
     timeout: Duration,
-) -> Vec<Result<(i64, i64), KafkaError>> {
+) -> Vec<WmResult> {
     if targets.is_empty() {
         return Vec::new();
     }
-    let results: Vec<Mutex<Option<Result<(i64, i64), KafkaError>>>> =
-        (0..targets.len()).map(|_| Mutex::new(None)).collect();
+    let results: Vec<Mutex<Option<WmResult>>> = (0..targets.len()).map(|_| Mutex::new(None)).collect();
     let next = AtomicUsize::new(0);
     let workers = CONCURRENCY_CAP.min(targets.len()).max(1);
     let run = || loop {
@@ -45,7 +46,7 @@ pub fn fetch_watermarks_batch(
         .map(|slot| {
             slot.into_inner()
                 .ok()
-                .and_then(|v| v)
+                .flatten()
                 .unwrap_or(Err(KafkaError::Canceled))
         })
         .collect()
