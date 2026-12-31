@@ -167,6 +167,15 @@ export function TopBar() {
         <button
           type="button"
           className="btn icon"
+          title="快捷键 (F1)"
+          aria-label="快捷键"
+          onClick={() => appStore.openDialog({ kind: "shortcuts" })}
+        >
+          <Icon name="keyboard" />
+        </button>
+        <button
+          type="button"
+          className="btn icon"
           title="设置"
           aria-label="设置"
           onClick={() => appStore.openDialog({ kind: "settings" })}

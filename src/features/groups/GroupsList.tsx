@@ -179,6 +179,7 @@ export function GroupsList({ tab, active }: ViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="搜索消费组"
+              data-focus-filter
             />
           </span>
           <span className="muted">双击行或点击「查看详情」进入消费组详情</span>

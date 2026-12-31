@@ -1125,6 +1125,7 @@ export function DataView({ tab, active }: ViewProps) {
             value={filterQuery}
             onChange={(e) => setFilterQuery(e.target.value)}
             aria-label="过滤关键字"
+            data-focus-filter
           />
           <span className="dv-count">{countLabel}</span>
           <button

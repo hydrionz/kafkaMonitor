@@ -90,6 +90,7 @@ export function TopicsList({ tab, active }: ViewProps) {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               aria-label="搜索 Topic"
+              data-focus-filter
             />
           </span>
           <label className="chk">

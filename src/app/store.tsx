@@ -63,6 +63,7 @@ export type DialogState =
   | { kind: "send"; connId: string; topic: string; partition: number | null }
   | { kind: "createTopic"; connId: string }
   | { kind: "settings" }
+  | { kind: "shortcuts" }
   | {
       kind: "confirm";
       title: string;

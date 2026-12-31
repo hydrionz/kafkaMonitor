@@ -342,7 +342,16 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
         </>
       }
     >
-      <div className="send-dialog">
+      <div
+        className="send-dialog"
+        onKeyDown={(e) => {
+          if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+            e.preventDefault();
+            if (sending || !canSend) return;
+            void (mode === "single" ? sendSingle() : sendBatch());
+          }
+        }}
+      >
         <div className="send-top">
           <span className="seg-radio">
             <label className="chk">

@@ -17,7 +17,8 @@ import { SendDialog } from "../features/send/SendDialog";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Modal } from "./ui";
 import { useNativeFileDrop } from "./fileDrop";
-import { ResizeHandles, TopBar, useWindowState } from "./WindowChrome";
+import { ShortcutsDialog } from "./ShortcutsDialog";
+import { IS_MAC, ResizeHandles, TopBar, useWindowState } from "./WindowChrome";
 
 function TabContent({ tab, active }: { tab: Tab; active: boolean }) {
   switch (tab.kind) {
@@ -317,6 +318,8 @@ function ModalHost() {
       return <CreateTopicDialog key={d.connId} connId={d.connId} />;
     case "settings":
       return <SettingsDialog key={"settings"} />;
+    case "shortcuts":
+      return <ShortcutsDialog key={"shortcuts"} />;
     case "confirm":
       return <ConfirmDialog key={"confirm"} title={d.title} message={d.message} confirmText={d.confirmText} cancelText={d.cancelText} danger={d.danger} />;
     default:
@@ -333,11 +336,64 @@ export default function App() {
     void appStore.init();
   }, []);
 
+  // 全局快捷键（OPT-07）：输入框聚焦时不触发；清单见 F1 / 顶栏键盘按钮
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      const dialogOpen = !!appStore.state.dialog;
+      if (e.key === "F1") {
+        e.preventDefault();
+        if (!dialogOpen) appStore.openDialog({ kind: "shortcuts" });
+        return;
+      }
       if (e.key === "F5") {
         e.preventDefault();
         appStore.refreshActive();
+        return;
+      }
+      const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+      if (!mod || e.altKey) return;
+      if (dialogOpen) return; // 对话框内组合键交给对话框自身（Esc 关闭，SendDialog 的 Ctrl+Enter 发送）
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      const editable =
+        !!target &&
+        (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable);
+      const key = e.key.toLowerCase();
+      if (key === "tab") {
+        if (editable) return;
+        const tabs = appStore.state.tabs;
+        if (tabs.length < 2) return;
+        e.preventDefault();
+        const idx = tabs.findIndex((t) => t.id === appStore.state.activeTabId);
+        const next = tabs[(idx + (e.shiftKey ? -1 : 1) + tabs.length) % tabs.length];
+        if (next) appStore.activateTab(next.id);
+        return;
+      }
+      if (editable || e.shiftKey) return;
+      if (key === "f") {
+        const el = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-focus-filter]")).find(
+          (x) => x.getClientRects().length > 0,
+        );
+        if (el) {
+          e.preventDefault();
+          el.focus();
+          el.select();
+        }
+        return;
+      }
+      if (key === "n") {
+        e.preventDefault();
+        appStore.openDialog({ kind: "connection" });
+        return;
+      }
+      if (key === "w") {
+        e.preventDefault();
+        const tab = appStore.state.tabs.find((t) => t.id === appStore.state.activeTabId);
+        if (tab?.closable) appStore.closeTab(tab.id);
+        return;
+      }
+      if (key === ",") {
+        e.preventDefault();
+        appStore.openDialog({ kind: "settings" });
       }
     };
     window.addEventListener("keydown", onKey);
