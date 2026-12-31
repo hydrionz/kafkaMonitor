@@ -134,8 +134,14 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
   const singleJobIdRef = useRef<string | null>(null);
   const [fileBusy, setFileBusy] = useState<{ key: boolean; value: boolean }>({ key: false, value: false });
   const [fileErrors, setFileErrors] = useState<{ key: KmError | null; value: KmError | null }>({ key: null, value: null });
+  // OPT-01 批量模式从文本文件导入（file_load_text，≤ 4 MiB，无 job_id / 无暂存）
+  const [batchImporting, setBatchImporting] = useState(false);
+  const [batchImportErr, setBatchImportErr] = useState<KmError | null>(null);
+  const [batchImportInfo, setBatchImportInfo] = useState<{ name: string; sizeBytes: number } | null>(null);
+  const [pendingImport, setPendingImport] = useState<string | null>(null);
   useFileDrop("send:keyFile", (p) => void loadFile("key", p));
   useFileDrop("send:valueFile", (p) => void loadFile("value", p));
+  useFileDrop("send:batchText", (p) => requestBatchImport(p));
 
   useEffect(() => {
     const t = window.setTimeout(() => setBatchVal(validateBatchInput(batchReqOf(batch))), 150);
@@ -186,6 +192,46 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
     try {
       const p = await pickOpenFile({ title: "选择 " + (field === "key" ? "Key" : "Value") + " 文件", filters: [{ name: "所有文件", extensions: ["*"] }] });
       if (p) await loadFile(field, p); // 取消（null）：不改动字段
+    } catch (e) {
+      appStore.toast("打开文件对话框失败：" + toKmError(e).message, "error");
+    }
+  }
+
+  // 批量导入：已有内容时先内联确认（不占用全局 dialog）；取消不读文件、不改动文本
+  function requestBatchImport(path: string): void {
+    if (batchImporting) return;
+    if (batch.text.trim() !== "") {
+      setPendingImport(path);
+      return;
+    }
+    void runImportBatch(path);
+  }
+
+  async function runImportBatch(path: string): Promise<void> {
+    setPendingImport(null);
+    setBatchImporting(true);
+    setBatchImportErr(null);
+    try {
+      const res = await ipc.fileLoadText({ path });
+      setBatch((prev) => ({ ...prev, text: res.text }));
+      setBatchImportInfo({ name: fileNameOf(res.path), sizeBytes: res.sizeBytes });
+    } catch (e) {
+      setBatchImportErr(toKmError(e));
+    } finally {
+      setBatchImporting(false);
+    }
+  }
+
+  async function pickBatchFile(): Promise<void> {
+    try {
+      const p = await pickOpenFile({
+        title: "选择批量发送文本文件",
+        filters: [
+          { name: "文本 / CSV (*.txt, *.csv)", extensions: ["txt", "csv"] },
+          { name: "所有文件", extensions: ["*"] },
+        ],
+      });
+      if (p) requestBatchImport(p); // 取消（null）：不改动批量文本框
     } catch (e) {
       appStore.toast("打开文件对话框失败：" + toKmError(e).message, "error");
     }
@@ -813,18 +859,57 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
                 </select>
               </label>
               <span className="dv-spacer" />
+              <button type="button" className="btn sm" disabled={batchImporting} title="从 UTF-8 文本 / CSV 文件导入多行内容（≤ 4 MiB，也可把文件拖入下方输入框）" onClick={() => void pickBatchFile()}>
+                <Icon name={batchImporting ? "refresh" : "file"} className={batchImporting ? "spin" : undefined} /> {batchImporting ? "导入中…" : "从文件导入…"}
+              </button>
               <span className="muted">
                 共 {batch.text.split(/\r?\n/).length} 行（忽略空行后 {batch.text.split(/\r?\n/).filter((l) => l.trim() !== "").length} 行，上限 10,000 行）
               </span>
             </div>
+            {pendingImport && (
+              <div className="banner warn sm">
+                <div className="banner-main">
+                  <Icon name="warning" /> 导入「{fileNameOf(pendingImport)}」将覆盖下方多行文本框中的已有内容（
+                  {batch.text.split(/\r?\n/).filter((l) => l.trim() !== "").length} 行非空），是否继续？
+                </div>
+                <div className="banner-actions">
+                  <button type="button" className="btn sm" disabled={batchImporting} onClick={() => void runImportBatch(pendingImport)}>
+                    覆盖并导入
+                  </button>
+                  <button type="button" className="btn sm" onClick={() => setPendingImport(null)}>
+                    取消
+                  </button>
+                </div>
+              </div>
+            )}
+            {batchImportErr && (
+              <div className="banner error sm">
+                <div className="banner-main">
+                  <b>
+                    <Icon name="warning" /> 导入失败：{batchImportErr.message}
+                  </b>
+                  {batchImportErr.hint && <div className="banner-sub">建议：{batchImportErr.hint}</div>}
+                  {batchImportErr.code && <div className="banner-sub mono">错误码：{batchImportErr.code}</div>}
+                </div>
+              </div>
+            )}
             <textarea
               className="textarea mono"
+              data-file-drop="send:batchText"
               rows={9}
               value={batch.text}
-              placeholder={'每行一条，最多 10,000 行；空行忽略。Key+Value 模式按首个分隔符切分（value 中允许再出现分隔符）。\n示例：\norder-1008,{"orderId":1008,"status":"CREATED"}\norder-1009,{"orderId":1009,"status":"CREATED"}'}
-              onChange={(e) => setBatch({ ...batch, text: e.target.value })}
+              placeholder={'每行一条，最多 10,000 行；空行忽略。Key+Value 模式按首个分隔符切分（value 中允许再出现分隔符）。\n可将 .txt / .csv 文本文件拖入本输入框导入（≤ 4 MiB，需 UTF-8 编码）。\n示例：\norder-1008,{"orderId":1008,"status":"CREATED"}\norder-1009,{"orderId":1009,"status":"CREATED"}'}
+              onChange={(e) => {
+                setBatch({ ...batch, text: e.target.value });
+                setBatchImportInfo(null);
+              }}
             />
             <div className="send-validation">
+              {batchImportInfo && (
+                <span className="ok-text" style={{ marginRight: 10 }}>
+                  <Icon name="check" /> 已从 {batchImportInfo.name} 导入（{fmtBytes(batchImportInfo.sizeBytes)}）
+                </span>
+              )}
               {batchVal && batchVal.ok && (
                 <span className="ok-text">
                   <Icon name="check" /> 校验结果：{batchVal.total} 行有效，可发送

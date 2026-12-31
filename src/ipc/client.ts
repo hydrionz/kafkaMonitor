@@ -11,6 +11,7 @@ import type {
   CreateTopicRequest,
   ExportRequest,
   FetchRequest,
+  FileLoadTextRequest,
   FilterRequest,
   JobProgressEvent,
   JobRef,
@@ -75,6 +76,7 @@ export const ipc = {
   // 发送
   messageSend: (req: SingleSendRequest) => commands.messageSend(req),
   sendFileLoad: (req: SendFileLoadRequest) => commands.sendFileLoad(req),
+  fileLoadText: (req: FileLoadTextRequest) => commands.fileLoadText(req),
   messageSendBatch: (req: BatchSendRequest) => commands.messageSendBatch(req),
   batchRetry: (jobId: string) => commands.batchRetry({ job_id: jobId } satisfies JobRef),
   jobClose: (jobId: string) => voided(commands.jobClose({ job_id: jobId } satisfies JobRef)),
