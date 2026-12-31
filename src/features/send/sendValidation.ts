@@ -14,6 +14,8 @@ export function validateSingleInput(req: Pick<SingleSendRequest, "key" | "value"
     if (bin.format === "hex") {
       const r = parseHexInput(bin.text);
       if (!r.ok) errors.push({ field, message: label + "：" + r.reason });
+    } else if (bin.format === "file" && !bin.fileId) {
+      errors.push({ field, message: label + "：尚未选择文件（点击「选择文件…」或把文件拖入该字段）" });
     }
   };
   check(req.key, "key", "Key");

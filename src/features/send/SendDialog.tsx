@@ -5,22 +5,78 @@ import type { ReactNode } from "react";
 import { appStore, useAppState } from "../../app/store";
 import { Icon } from "../../app/icons";
 import { Modal } from "../../app/ui";
-import { byteLen, uuid } from "../../app/utils";
+import { fmtBytes, fmtInt, parseHexInput, uuid } from "../../app/utils";
+import { pickOpenFile } from "../../app/nativeDialogs";
+import { useFileDrop } from "../../app/fileDrop";
 import { ipc } from "../../ipc/client";
 import { toKmError } from "../../ipc/client";
-import type { BatchSendRequest, BatchSendResult, BinaryInput, KmError, SendResult } from "../../ipc/client";
+import type { BatchSendRequest, BatchSendResult, BinaryInput, BinaryFormat, KmError, LoadedFile, SendResult } from "../../ipc/client";
 import { validateBatchInput, validateSingleInput, type BatchValidation } from "./sendValidation";
 
 type HeaderRow = { key: string; valueText: string; null: boolean; format: "string" | "hex" };
+type SingleFormat = "string" | "hex" | "file";
 type SingleState = {
   keyNull: boolean;
-  keyFormat: "string" | "hex";
+  keyFormat: SingleFormat;
   keyText: string;
+  keyFile: LoadedFile | null;
   valueNull: boolean;
-  valueFormat: "string" | "hex";
+  valueFormat: SingleFormat;
   valueText: string;
+  valueFile: LoadedFile | null;
   headers: HeaderRow[];
 };
+
+const PREVIEW_MAX_BYTES = 2048;
+
+function fileNameOf(path: string): string {
+  return path.split(/[\\/]/).pop() || path;
+}
+
+// 前端即时预览（自动模式口径对齐 km-core::rules::content_type：可打印 UTF-8 文本否则 Hex；仅作展示，字节以后端为准）
+function autoPreview(bytes: Uint8Array): { text: string; modeLabel: string } {
+  const truncated = bytes.length > PREVIEW_MAX_BYTES;
+  const sub = truncated ? bytes.subarray(0, PREVIEW_MAX_BYTES) : bytes;
+  let text: string | null = null;
+  try {
+    const dec = new TextDecoder("utf-8", { fatal: true }).decode(sub);
+    if (!/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/.test(dec)) text = dec;
+  } catch {
+    text = null;
+  }
+  if (text != null) return { text: text + (truncated ? " …" : ""), modeLabel: "Text" };
+  const out: string[] = [];
+  for (let i = 0; i < sub.length; i++) out.push(sub[i].toString(16).padStart(2, "0").toUpperCase());
+  return { text: out.join(" ") + (truncated ? " …" : ""), modeLabel: "Hex" };
+}
+
+type PreviewInfo = { state: string; summary: string; formatLabel: string };
+
+function previewOf(isNull: boolean, format: SingleFormat, text: string, file: LoadedFile | null): PreviewInfo {
+  const formatLabel = format === "file" ? "文件" : format === "hex" ? "Hex" : "String";
+  if (isNull) return { state: "null（Kafka null）", summary: "发送 null（墓碑 / 空键），非空字节串", formatLabel };
+  if (format === "file") {
+    if (!file) return { state: "未选择文件", summary: "尚未选择文件：点击「选择文件…」或把文件拖入该字段", formatLabel };
+    const fp = file.preview;
+    const modeLb = fp.mode === "text" ? "Text" : "Hex";
+    return {
+      state: fileNameOf(file.path) + " · " + fmtInt(file.sizeBytes) + " 字节（" + fmtBytes(file.sizeBytes) + "）",
+      summary: fp.preview + (fp.truncated ? " …" : "") + "（自动模式：" + modeLb + "）",
+      formatLabel,
+    };
+  }
+  if (format === "hex") {
+    const r = parseHexInput(text);
+    if (!r.ok) return { state: "格式错误", summary: "—", formatLabel };
+    if (r.bytes.length === 0) return { state: "空字节串（0 字节）", summary: "（空字节串，0 字节）", formatLabel };
+    const p = autoPreview(r.bytes);
+    return { state: fmtInt(r.bytes.length) + " 字节（" + fmtBytes(r.bytes.length) + "）", summary: p.text + "（自动模式：" + p.modeLabel + "）", formatLabel };
+  }
+  const bytes = new TextEncoder().encode(String(text ?? ""));
+  if (bytes.length === 0) return { state: "空字节串（0 字节）", summary: "（空字节串，0 字节）", formatLabel };
+  const p = autoPreview(bytes);
+  return { state: fmtInt(bytes.length) + " 字节（" + fmtBytes(bytes.length) + "）", summary: p.text + "（自动模式：" + p.modeLabel + "）", formatLabel };
+}
 type BatchState = {
   mode: "key_value" | "key_only" | "value_only";
   delimiter: string;
@@ -60,9 +116,11 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
     keyNull: false,
     keyFormat: "string",
     keyText: "",
+    keyFile: null,
     valueNull: false,
     valueFormat: "string",
     valueText: "",
+    valueFile: null,
     headers: [],
   });
   const [batch, setBatch] = useState<BatchState>({ mode: "key_value", delimiter: ",", keyFormat: "string", valueFormat: "string", text: "" });
@@ -72,20 +130,78 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
   const [result, setResult] = useState<ResultState>(null);
   const jobIdRef = useRef<string | null>(null);
   const [activeJobId, setActiveJobId] = useState<string | null>(null);
+  // OPT-06：单条发送的 job_id 同时承载 send_file_load 暂存文件句柄，对话框关闭时 job_close 释放
+  const singleJobIdRef = useRef<string | null>(null);
+  const [fileBusy, setFileBusy] = useState<{ key: boolean; value: boolean }>({ key: false, value: false });
+  const [fileErrors, setFileErrors] = useState<{ key: KmError | null; value: KmError | null }>({ key: null, value: null });
+  useFileDrop("send:keyFile", (p) => void loadFile("key", p));
+  useFileDrop("send:valueFile", (p) => void loadFile("value", p));
 
   useEffect(() => {
     const t = window.setTimeout(() => setBatchVal(validateBatchInput(batchReqOf(batch))), 150);
     return () => window.clearTimeout(t);
   }, [batch]);
 
+  // 非正常关闭（卸载）时的兜底释放：job_close 幂等
+  useEffect(
+    () => () => {
+      const a = jobIdRef.current;
+      jobIdRef.current = null;
+      if (a) void ipc.jobClose(a).catch(() => undefined);
+      const b = singleJobIdRef.current;
+      singleJobIdRef.current = null;
+      if (b && b !== a) void ipc.jobClose(b).catch(() => undefined);
+    },
+    [],
+  );
+
+  function singleJobId(): string {
+    if (!singleJobIdRef.current) singleJobIdRef.current = uuid();
+    return singleJobIdRef.current;
+  }
+
+  function patchSingle(patch: Partial<SingleState>) {
+    setSingle((prev) => ({ ...prev, ...patch }));
+  }
+
+  async function loadFile(field: "key" | "value", path: string): Promise<void> {
+    const label = field === "key" ? "Key" : "Value";
+    const jid = singleJobId();
+    setFileBusy((p) => ({ ...p, [field]: true }));
+    setFileErrors((p) => ({ ...p, [field]: null }));
+    try {
+      const lf = await ipc.sendFileLoad({ job_id: jid, field, path });
+      if (field === "key") patchSingle({ keyFormat: "file", keyNull: false, keyFile: lf });
+      else patchSingle({ valueFormat: "file", valueNull: false, valueFile: lf });
+    } catch (e) {
+      const err = toKmError(e);
+      setFileErrors((p) => ({ ...p, [field]: err }));
+      appStore.toast("加载 " + label + " 文件失败：" + err.message, "error");
+    } finally {
+      setFileBusy((p) => ({ ...p, [field]: false }));
+    }
+  }
+
+  async function pickFile(field: "key" | "value"): Promise<void> {
+    try {
+      const p = await pickOpenFile({ title: "选择 " + (field === "key" ? "Key" : "Value") + " 文件", filters: [{ name: "所有文件", extensions: ["*"] }] });
+      if (p) await loadFile(field, p); // 取消（null）：不改动字段
+    } catch (e) {
+      appStore.toast("打开文件对话框失败：" + toKmError(e).message, "error");
+    }
+  }
+
   const targetPartition = (): number | null => {
     if (fixed) return partition;
     return targetPart === "" ? null : Number(targetPart);
   };
-  const toBin = (isNull: boolean, format: "string" | "hex", text: string): BinaryInput => ({ isNull, format, text });
+  const toBin = (isNull: boolean, format: SingleFormat, text: string, file: LoadedFile | null = null): BinaryInput => {
+    if (format === "file") return { isNull, format: "file" as BinaryFormat, text: "", fileId: isNull || !file ? null : file.fileId };
+    return { isNull, format, text };
+  };
   const singleReq = () => ({
-    key: toBin(single.keyNull, single.keyFormat, single.keyText),
-    value: toBin(single.valueNull, single.valueFormat, single.valueText),
+    key: toBin(single.keyNull, single.keyFormat, single.keyText, single.keyFile),
+    value: toBin(single.valueNull, single.valueFormat, single.valueText, single.valueFile),
     headers: single.headers.map((h) => ({ key: h.key, value: toBin(h.null, h.format, h.valueText) })),
   });
   const singleVal = validateSingleInput(singleReq());
@@ -93,8 +209,8 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
   const valueErr = singleVal.errors.find((e) => e.field === "value")?.message ?? "";
   const headerErr = singleVal.errors.find((e) => e.field.startsWith("header"))?.message ?? "";
 
-  const kb = single.keyNull ? { label: "null（0 字节）", bad: false } : byteLen(single.keyFormat, single.keyText);
-  const vb = single.valueNull ? { label: "null（0 字节）", bad: false } : byteLen(single.valueFormat, single.valueText);
+  const keyPrev = previewOf(single.keyNull, single.keyFormat, single.keyText, single.keyFile);
+  const valPrev = previewOf(single.valueNull, single.valueFormat, single.valueText, single.valueFile);
   const targetLabel = fixed ? "分区 " + partition + "（固定）" : targetPart === "" ? "自动（分区器）" : "分区 " + targetPart;
   const canSend = mode === "single" ? singleVal.ok : !!(batchVal && batchVal.ok);
   const prog = sending && activeJobId ? st.jobProgress[activeJobId] ?? null : null;
@@ -107,6 +223,10 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
     const jid = jobIdRef.current;
     jobIdRef.current = null;
     if (jid) void ipc.jobClose(jid).catch(() => undefined);
+    // 单条发送 job 也调用 job_close（幂等）：释放 send_file_load 暂存的文件句柄
+    const sjid = singleJobIdRef.current;
+    singleJobIdRef.current = null;
+    if (sjid && sjid !== jid) void ipc.jobClose(sjid).catch(() => undefined);
     appStore.closeDialog();
   };
 
@@ -119,7 +239,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
     const req = singleReq();
     try {
       const res = await ipc.messageSend({
-        job_id: uuid(),
+        job_id: singleJobId(),
         connection_id: connId,
         topic,
         partition: targetPartition(),
@@ -186,8 +306,6 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
     sendingRef.current = false;
     setSending(false);
   };
-
-  const patchSingle = (patch: Partial<SingleState>) => setSingle((prev) => ({ ...prev, ...patch }));
 
   let resultNode: ReactNode = null;
   if (sending) {
@@ -391,7 +509,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
 
         {mode === "single" ? (
           <div className="send-panel">
-            <div className="send-field">
+            <div className="send-field" data-file-drop="send:keyFile">
               <div className="send-field-head">
                 <span className="sf-label">Key</span>
                 <label className="chk">
@@ -412,20 +530,69 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
                   >
                     Hex
                   </button>
+                  <button
+                    type="button"
+                    className={"seg-btn" + (single.keyFormat === "file" ? " active" : "")}
+                    title="从本地文件加载 Key 字节（≤ 16 MiB，也可把文件拖入本字段）"
+                    onClick={() => patchSingle({ keyFormat: "file" })}
+                  >
+                    文件
+                  </button>
                 </span>
-                <span className="sf-bytes">{kb.label}</span>
+                <span className="sf-bytes">{keyPrev.state}</span>
               </div>
-              <textarea
-                className="textarea mono"
-                rows={2}
-                value={single.keyText}
-                disabled={single.keyNull}
-                placeholder="Key：留空 = 空字节串（0 字节）；Hex 允许空格 / 换行分隔，须偶数位 [0-9a-fA-F]"
-                onChange={(e) => patchSingle({ keyText: e.target.value })}
-              />
+              {single.keyFormat === "file" ? (
+                <div className={"send-file-box" + (single.keyNull ? " disabled" : "")}>
+                  <Icon name="file" />
+                  {single.keyFile ? (
+                    <>
+                      <span className="sf-file-name mono" title={single.keyFile.path}>
+                        {fileNameOf(single.keyFile.path)}
+                      </span>
+                      <span className="muted">
+                        {fmtBytes(single.keyFile.sizeBytes)}（{fmtInt(single.keyFile.sizeBytes)} 字节）
+                      </span>
+                    </>
+                  ) : (
+                    <span className="muted">{fileBusy.key ? "正在读取文件…" : "尚未选择文件（可点击选择或把文件拖到此字段）"}</span>
+                  )}
+                  <span className="dv-spacer" />
+                  <button type="button" className="btn sm" disabled={single.keyNull || fileBusy.key} onClick={() => void pickFile("key")}>
+                    {single.keyFile ? "重新选择…" : "选择文件…"}
+                  </button>
+                  {single.keyFile && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={single.keyNull || fileBusy.key}
+                      onClick={() => {
+                        patchSingle({ keyFile: null });
+                        setFileErrors((p) => ({ ...p, key: null }));
+                      }}
+                    >
+                      清除
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <textarea
+                  className="textarea mono"
+                  rows={2}
+                  value={single.keyText}
+                  disabled={single.keyNull}
+                  placeholder="Key：留空 = 空字节串（0 字节）；Hex 允许空格 / 换行分隔，须偶数位 [0-9a-fA-F]；也可把文件拖到本字段"
+                  onChange={(e) => patchSingle({ keyText: e.target.value })}
+                />
+              )}
+              {fileErrors.key && (
+                <span className="err">
+                  {fileErrors.key.message}
+                  {fileErrors.key.hint ? "（" + fileErrors.key.hint + "）" : ""}
+                </span>
+              )}
               {keyErr && <span className="err">{keyErr}</span>}
             </div>
-            <div className="send-field">
+            <div className="send-field" data-file-drop="send:valueFile">
               <div className="send-field-head">
                 <span className="sf-label">Value</span>
                 <label className="chk">
@@ -446,17 +613,66 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
                   >
                     Hex
                   </button>
+                  <button
+                    type="button"
+                    className={"seg-btn" + (single.valueFormat === "file" ? " active" : "")}
+                    title="从本地文件加载 Value 字节（≤ 16 MiB，也可把文件拖入本字段）"
+                    onClick={() => patchSingle({ valueFormat: "file" })}
+                  >
+                    文件
+                  </button>
                 </span>
-                <span className="sf-bytes">{vb.label}</span>
+                <span className="sf-bytes">{valPrev.state}</span>
               </div>
-              <textarea
-                className="textarea mono"
-                rows={4}
-                value={single.valueText}
-                disabled={single.valueNull}
-                placeholder="Value：留空 = 空字节串（0 字节）；勾选 Null 发送 null（墓碑消息）"
-                onChange={(e) => patchSingle({ valueText: e.target.value })}
-              />
+              {single.valueFormat === "file" ? (
+                <div className={"send-file-box" + (single.valueNull ? " disabled" : "")}>
+                  <Icon name="file" />
+                  {single.valueFile ? (
+                    <>
+                      <span className="sf-file-name mono" title={single.valueFile.path}>
+                        {fileNameOf(single.valueFile.path)}
+                      </span>
+                      <span className="muted">
+                        {fmtBytes(single.valueFile.sizeBytes)}（{fmtInt(single.valueFile.sizeBytes)} 字节）
+                      </span>
+                    </>
+                  ) : (
+                    <span className="muted">{fileBusy.value ? "正在读取文件…" : "尚未选择文件（可点击选择或把文件拖到此字段）"}</span>
+                  )}
+                  <span className="dv-spacer" />
+                  <button type="button" className="btn sm" disabled={single.valueNull || fileBusy.value} onClick={() => void pickFile("value")}>
+                    {single.valueFile ? "重新选择…" : "选择文件…"}
+                  </button>
+                  {single.valueFile && (
+                    <button
+                      type="button"
+                      className="btn sm"
+                      disabled={single.valueNull || fileBusy.value}
+                      onClick={() => {
+                        patchSingle({ valueFile: null });
+                        setFileErrors((p) => ({ ...p, value: null }));
+                      }}
+                    >
+                      清除
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <textarea
+                  className="textarea mono"
+                  rows={4}
+                  value={single.valueText}
+                  disabled={single.valueNull}
+                  placeholder="Value：留空 = 空字节串（0 字节）；勾选 Null 发送 null（墓碑消息）；也可把文件拖到本字段"
+                  onChange={(e) => patchSingle({ valueText: e.target.value })}
+                />
+              )}
+              {fileErrors.value && (
+                <span className="err">
+                  {fileErrors.value.message}
+                  {fileErrors.value.hint ? "（" + fileErrors.value.hint + "）" : ""}
+                </span>
+              )}
               {valueErr && <span className="err">{valueErr}</span>}
             </div>
             <div className="send-headers">
@@ -531,8 +747,34 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
               </div>
               {headerErr && <span className="err">{headerErr}</span>}
             </div>
-            <div className="send-bytes-summary">
-              Key <b>{kb.label}</b> · Value <b>{vb.label}</b> · Headers <b>{headerRows.length}</b> 项 · 目标分区 <b>{targetLabel}</b>
+            <div className="send-preview" aria-label="发送前预览">
+              <div className="send-preview-title">发送前预览</div>
+              <div className="pv-line">
+                <span className="pv-k">目标</span>
+                <span className="pv-v">
+                  Topic <b className="mono">{topic}</b> · 目标 <b>{targetLabel}</b>
+                </span>
+              </div>
+              <div className="pv-item">
+                <div className="pv-line">
+                  <span className="pv-k">Key</span>
+                  <span className="pv-state">{keyPrev.state}</span>
+                  <span className="pv-mode">{keyPrev.formatLabel}</span>
+                </div>
+                <pre className="pv-summary">{keyPrev.summary}</pre>
+              </div>
+              <div className="pv-item">
+                <div className="pv-line">
+                  <span className="pv-k">Value</span>
+                  <span className="pv-state">{valPrev.state}</span>
+                  <span className="pv-mode">{valPrev.formatLabel}</span>
+                </div>
+                <pre className="pv-summary">{valPrev.summary}</pre>
+              </div>
+              <div className="pv-line">
+                <span className="pv-k">Headers</span>
+                <span className="pv-v">{headerRows.length} 项</span>
+              </div>
             </div>
           </div>
         ) : (
