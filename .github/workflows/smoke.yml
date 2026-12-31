@@ -101,12 +101,13 @@ jobs:
         run: |
           BOOTSTRAP="127.0.0.1:9092"
           echo "Smoke bootstrap: ${BOOTSTRAP}; extra args: ${SMOKE_ARGS:-<none>}"
-          # 入口与参数约定：crates/km-kafka/examples/smoke.rs，第一个位置参数为 bootstrap；
-          # 不构建 Tauri/前端，仅编译 km-kafka 冒烟入口（首次含 librdkafka + vendored OpenSSL 源码编译）
+          # 入口与参数约定（与 Dev-Backend 对齐）：crates/km-kafka/examples/smoke.rs；
+          # 第 1 个位置参数为 bootstrap；可选 --topic/--group/--timeout/--keep；exit 0 通过、1 失败、2 参数错误。
+          # 不构建 Tauri/前端，仅编译 km-kafka 冒烟入口（首次含 librdkafka + vendored OpenSSL 源码编译；rust-cache 命中后很快）。
           if [ -n "${SMOKE_ARGS}" ]; then
-            cargo run -p km-kafka --example smoke -- "${BOOTSTRAP}" ${SMOKE_ARGS}
+            cargo run --release -p km-kafka --example smoke -- "${BOOTSTRAP}" ${SMOKE_ARGS}
           else
-            cargo run -p km-kafka --example smoke -- "${BOOTSTRAP}"
+            cargo run --release -p km-kafka --example smoke -- "${BOOTSTRAP}"
           fi
 
       - name: Dump Kafka logs on failure
