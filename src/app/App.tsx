@@ -374,11 +374,11 @@ export default function App() {
       }
       if (editable || e.shiftKey) return;
       if (key === "f") {
+        e.preventDefault();
         const el = Array.from(document.querySelectorAll<HTMLInputElement>("input[data-focus-filter]")).find(
           (x) => x.getClientRects().length > 0,
         );
         if (el) {
-          e.preventDefault();
           el.focus();
           el.select();
         }

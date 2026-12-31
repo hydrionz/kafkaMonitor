@@ -1281,7 +1281,7 @@ export function DataView({ tab, active }: ViewProps) {
           <button
             type="button"
             className="btn"
-            disabled={!showTable}
+            disabled={!datasetId || rows.length === 0 || (selectedCount === 0 && baseIndices.length === 0)}
             onClick={openExportDialog}
             title={selectedCount > 0 ? "导出已勾选的 " + selectedCount + " 条（含不在当前过滤结果的已选行）" : "未勾选时导出当前命中集合全部"}
           >
