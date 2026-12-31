@@ -52,6 +52,17 @@ pub fn filter_text(bytes: &[u8]) -> String {
     auto_text(bytes).unwrap_or_else(|| hex_encode(bytes))
 }
 
+/// 大写十六进制、无分隔符（导出 hex 编码口径：如 `3A1F00`）。
+pub fn hex_encode_compact(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789ABCDEF";
+    let mut out = String::with_capacity(bytes.len().saturating_mul(2));
+    for b in bytes {
+        out.push(HEX[(b >> 4) as usize] as char);
+        out.push(HEX[(b & 0x0F) as usize] as char);
+    }
+    out
+}
+
 /// 发送输入 Hex 解析（BR-S02）：允许空白分隔；去空白后偶数位且仅含 `[0-9a-fA-F]`。
 pub fn decode_hex_text(text: &str) -> Result<Vec<u8>, String> {
     let compact: Vec<u8> = text.bytes().filter(|b| !b.is_ascii_whitespace()).collect();

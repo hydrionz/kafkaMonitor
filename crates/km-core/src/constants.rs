@@ -28,3 +28,7 @@ pub const GROUPS_REFRESH_DEADLINE: Duration = Duration::from_secs(15);
 /// 新建 Topic 后元数据就绪的短重试上限（W0 04 §6.3）
 pub const TOPIC_READY_RETRIES: u32 = 20;
 pub const TOPIC_READY_RETRY_INTERVAL: Duration = Duration::from_millis(500);
+/// OPT-04 多选导出单次上限（02 v1.3 §8.4）
+pub const EXPORT_MAX_RECORDS: u32 = 10_000;
+/// OPT-06 文件加载发送单文件上限：16 MiB（02 v1.3 §8.5）
+pub const SEND_FILE_MAX_BYTES: u64 = 16 * 1024 * 1024;

@@ -87,6 +87,13 @@ pub fn parse_batch_lines(
             BinaryFormat::Hex => decode_hex_text(key_text).map_err(|reason| {
                 batch_error(format!("第 {line_no} 行 Key：{reason}"), "key", Some(line_no))
             })?,
+            BinaryFormat::File => {
+                return Err(batch_error(
+                    format!("第 {line_no} 行 Key：不支持文件来源"),
+                    "key",
+                    Some(line_no),
+                ));
+            }
         };
         let value = match value_format {
             BinaryFormat::String => val_text.as_bytes().to_vec(),
@@ -97,6 +104,13 @@ pub fn parse_batch_lines(
                     Some(line_no),
                 )
             })?,
+            BinaryFormat::File => {
+                return Err(batch_error(
+                    format!("第 {line_no} 行 Value：不支持文件来源"),
+                    "value",
+                    Some(line_no),
+                ));
+            }
         };
         parsed.push(ParsedBatchLine {
             line_no,

@@ -1,8 +1,8 @@
 //! 入参校验与规范化（BR-C01~C04、BR-T01/T02、BR-M01、BR-S03；02 §7.1 不变式）。
 
 use crate::constants::{
-    BATCH_MAX_LINES, DETAIL_RENDER_LIMIT_MAX, MAX_CONNECT_TIMEOUT_MS, MAX_FETCH_COUNT,
-    MAX_SEND_TIMEOUT_MS, MIN_CONNECT_TIMEOUT_MS, MIN_FETCH_COUNT, MIN_SEND_TIMEOUT_MS,
+    DETAIL_RENDER_LIMIT_MAX, MAX_CONNECT_TIMEOUT_MS, MAX_FETCH_COUNT, MAX_SEND_TIMEOUT_MS,
+    MIN_CONNECT_TIMEOUT_MS, MIN_FETCH_COUNT, MIN_SEND_TIMEOUT_MS,
 };
 use crate::error::{ErrorCode, KmError, KmResult};
 use crate::model::{
@@ -432,6 +432,9 @@ pub fn apply_settings_patch(current: &Settings, patch: &SettingsPatch) -> Settin
     if let Some(v) = patch.language {
         next.language = v;
     }
+    if let Some(v) = patch.theme {
+        next.theme = v;
+    }
     if let Some(v) = patch.log_level {
         next.log_level = v;
     }
@@ -447,8 +450,19 @@ pub fn validate_batch_request(req: &BatchSendRequest) -> KmResult<()> {
     if req.topic.trim().is_empty() {
         return Err(KmError::invalid_input("缺少 topic").field("topic"));
     }
-    if req.lines.lines().count() > BATCH_MAX_LINES.saturating_mul(2) {
-        // 粗略上限保护，精确非空行数在 batch_parse 判定
+    if req.key_format == crate::model::BinaryFormat::File {
+        return Err(
+            KmError::invalid_input("批量模式不支持文件来源")
+                .field("keyFormat")
+                .hint("请使用 String 或 Hex 格式"),
+        );
+    }
+    if req.value_format == crate::model::BinaryFormat::File {
+        return Err(
+            KmError::invalid_input("批量模式不支持文件来源")
+                .field("valueFormat")
+                .hint("请使用 String 或 Hex 格式"),
+        );
     }
     Ok(())
 }

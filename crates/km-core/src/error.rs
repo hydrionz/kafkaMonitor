@@ -26,6 +26,7 @@ pub enum ErrorCode {
     MessageTooLarge,
     OffsetOutOfRange,
     SendTimeout,
+    FileTooLarge,
     TooManyMessagesRequested,
     Cancelled,
     FetchTimeout,

@@ -82,6 +82,7 @@ pub enum RenderFormat {
 pub enum BinaryFormat {
     String,
     Hex,
+    File,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
@@ -123,6 +124,45 @@ pub enum Language {
     #[default]
     #[serde(rename = "zh-CN")]
     ZhCn,
+}
+
+/// OPT-07 主题（v1.3）：light | dark | system，默认 system。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum Theme {
+    Light,
+    Dark,
+    #[default]
+    System,
+}
+
+/// OPT-03 表头排序列（v1.3）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum SortColumn {
+    Partition,
+    Offset,
+    Key,
+    Value,
+    Timestamp,
+    Headers,
+}
+
+/// OPT-04 导出格式（v1.3）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "snake_case")]
+pub enum ExportFormat {
+    RawBundle,
+    Csv,
+    Json,
+}
+
+/// OPT-06 文件加载目标字段（v1.3）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum SendFileField {
+    Key,
+    Value,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Type)]
@@ -180,6 +220,9 @@ pub struct Settings {
     pub send_timeout_ms: u64,
     pub show_internal_topics: bool,
     pub language: Language,
+    /// OPT-07（v1.3）：旧 settings.json 缺该字段时读取为 system，并在加载后回写。
+    #[serde(default)]
+    pub theme: Theme,
     pub log_level: LogLevel,
 }
 
@@ -193,6 +236,7 @@ impl Default for Settings {
             send_timeout_ms: DEFAULT_SEND_TIMEOUT_MS,
             show_internal_topics: false,
             language: Language::ZhCn,
+            theme: Theme::System,
             log_level: LogLevel::Info,
         }
     }
@@ -215,6 +259,8 @@ pub struct SettingsPatch {
     pub show_internal_topics: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<Language>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<Theme>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub log_level: Option<LogLevel>,
 }
@@ -672,6 +718,57 @@ pub struct SaveResult {
     pub path: String,
 }
 
+// ── v1.3（v0.2.0）：OPT-04 多选导出 / OPT-03 表头排序 / OPT-06 文件加载发送 ──
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct ExportRequest {
+    pub dataset_id: String,
+    pub indices: Vec<u32>,
+    pub format: ExportFormat,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ExportResult {
+    pub record_count: u32,
+    pub bytes_written: u64,
+    pub path: String,
+    pub dataset_truncated: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct SortRequest {
+    pub dataset_id: String,
+    pub indices: Vec<u32>,
+    pub column: SortColumn,
+    pub desc: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct SortResult {
+    pub indices: Vec<u32>,
+    pub count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+pub struct SendFileLoadRequest {
+    /// 缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决）
+    #[serde(default)]
+    pub job_id: String,
+    pub field: SendFileField,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "camelCase")]
+pub struct LoadedFile {
+    pub file_id: String,
+    pub path: String,
+    pub size_bytes: u64,
+    pub preview: FieldPreview,
+}
+
 // ---------------------------------------------------------------------------
 // 消息发送
 // ---------------------------------------------------------------------------
@@ -682,6 +779,9 @@ pub struct BinaryInput {
     pub is_null: bool,
     pub format: BinaryFormat,
     pub text: String,
+    /// OPT-06（v1.3）：`format == "file"` 时引用 `send_file_load` 返回的句柄。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub file_id: Option<String>,
 }
 
 impl Default for BinaryInput {
@@ -690,6 +790,7 @@ impl Default for BinaryInput {
             is_null: false,
             format: BinaryFormat::String,
             text: String::new(),
+            file_id: None,
         }
     }
 }
