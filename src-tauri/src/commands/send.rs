@@ -1,10 +1,10 @@
 //! 消息发送命令（02 §7.3 #28–#31；SEND-01、03~07）。
 
-use km_core::constants::ADMIN_OP_TIMEOUT;
+use km_core::constants::{ADMIN_OP_TIMEOUT, SEND_FILE_MAX_BYTES};
 use km_core::error::{ErrorCode, KmError, KmResult};
 use km_core::model::{
-    BatchFailure, BatchSendRequest, BatchSendResult, JobPhase, JobRef, SendResult,
-    SingleSendRequest,
+    BatchFailure, BatchSendRequest, BatchSendResult, BinaryFormat, BinaryInput, JobPhase, JobRef,
+    LoadedFile, SendFileField, SendFileLoadRequest, SendResult, SingleSendRequest,
 };
 use km_core::rules::validate::{validate_batch_request, validate_job_id, validate_single_send_request};
 use km_kafka::admin;
@@ -32,9 +32,9 @@ pub async fn message_send(
     validate_single_send_request(&req)?;
     let session = state.session(&req.connection_id)?;
 
-    // 发送前解析与校验（EX-14：失败不向 Kafka 发送任何消息）
-    let key = km_codec::parse::parse_binary_input(&req.key, "key", "Key")?;
-    let value = km_codec::parse::parse_binary_input(&req.value, "value", "Value")?;
+    // 发送前解析与校验（EX-14：失败不向 Kafka 发送任何消息）；key/value 支持文件句柄来源（OPT-06）
+    let key = resolve_send_input(&req.key, "key", "Key", &req.job_id, &state)?;
+    let value = resolve_send_input(&req.value, "value", "Value", &req.job_id, &state)?;
     let mut headers: Vec<PreparedHeader> = Vec::with_capacity(req.headers.len());
     for (i, h) in req.headers.iter().enumerate() {
         let label = format!("Header #{}", i + 1);
@@ -262,4 +262,115 @@ pub fn job_close(state: State<'_, AppState>, req: JobRef) -> KmResult<()> {
     validate_job_id(&req.job_id)?;
     state.jobs.close(&req.job_id);
     Ok(())
+}
+
+/// 解析单条发送 Key/Value：isNull 优先；format=file 时从该 job_id 的暂存表取字节（OPT-06）。
+fn resolve_send_input(
+    input: &BinaryInput,
+    field: &str,
+    label: &str,
+    job_id: &str,
+    state: &AppState,
+) -> KmResult<Option<Vec<u8>>> {
+    if input.is_null {
+        return Ok(None);
+    }
+    if input.format == BinaryFormat::File {
+        let file_id = input
+            .file_id
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| {
+                KmError::invalid_input("文件已失效，请重新选择")
+                    .field(field)
+                    .hint("请重新选择文件后再发送")
+            })?;
+        let bytes = state.jobs.get_staged(job_id, file_id).ok_or_else(|| {
+            KmError::invalid_input("文件已失效，请重新选择")
+                .field(field)
+                .hint("文件句柄无效、已释放或不属于当前任务，请重新选择文件")
+        })?;
+        return Ok(Some(bytes));
+    }
+    km_codec::parse::parse_binary_input(input, field, label)
+}
+
+fn file_too_large_err(path: &str, size: u64) -> KmError {
+    KmError::new(
+        ErrorCode::FileTooLarge,
+        format!(
+            "文件过大（{size} 字节），超过上限 {} MiB",
+            SEND_FILE_MAX_BYTES / (1024 * 1024)
+        ),
+    )
+    .field("path")
+    .hint("请更换较小的文件，或拆分内容后分批发送")
+    .raw(format!("{path}: {size} bytes"))
+}
+
+/// OPT-06 文件加载发送（#34）：读取本地文件一次并暂存到该 job_id 名下（内存），返回 fileId 句柄与 2 KiB 预览。
+#[tauri::command]
+pub async fn send_file_load(
+    state: State<'_, AppState>,
+    req: SendFileLoadRequest,
+) -> KmResult<LoadedFile> {
+    validate_job_id(&req.job_id)?;
+    let path = req.path.trim().to_string();
+    let p = std::path::PathBuf::from(&path);
+    if path.is_empty() || !p.is_absolute() {
+        return Err(KmError::invalid_input("文件路径必须为绝对路径")
+            .field("path")
+            .hint("请通过「选择文件」对话框或拖拽选择本地文件"));
+    }
+    let field_name = match req.field {
+        SendFileField::Key => "key",
+        SendFileField::Value => "value",
+    };
+    let path_for_task = path.clone();
+    let bytes = tokio::task::spawn_blocking(move || -> KmResult<Vec<u8>> {
+        let meta = std::fs::metadata(&path_for_task).map_err(|e| match e.kind() {
+            std::io::ErrorKind::NotFound => {
+                KmError::new(ErrorCode::FileIo, format!("文件不存在：{path_for_task}"))
+                    .field("path")
+                    .hint("请确认文件路径后重试")
+            }
+            _ => KmError::new(ErrorCode::FileIo, format!("无法读取文件：{path_for_task}"))
+                .field("path")
+                .hint("请检查文件读取权限后重试")
+                .raw(e.to_string()),
+        })?;
+        if !meta.is_file() {
+            return Err(
+                KmError::invalid_input("请选择普通文件（不支持目录等）")
+                    .field("path")
+                    .hint("请选择一个本地文件")
+                    .raw(path_for_task.clone()),
+            );
+        }
+        if meta.len() > SEND_FILE_MAX_BYTES {
+            return Err(file_too_large_err(&path_for_task, meta.len()));
+        }
+        let data = std::fs::read(&path_for_task).map_err(|e| {
+            KmError::new(ErrorCode::FileIo, format!("无法读取文件：{path_for_task}"))
+                .field("path")
+                .hint("请检查文件读取权限后重试")
+                .raw(e.to_string())
+        })?;
+        if data.len() as u64 > SEND_FILE_MAX_BYTES {
+            return Err(file_too_large_err(&path_for_task, data.len() as u64));
+        }
+        Ok(data)
+    })
+    .await
+    .map_err(join_err)??;
+    let size_bytes = bytes.len() as u64;
+    let preview = km_core::rules::content_type::preview_field(Some(&bytes));
+    let file_id = state.jobs.stage_file(&req.job_id, field_name, bytes);
+    Ok(LoadedFile {
+        file_id,
+        path,
+        size_bytes,
+        preview,
+    })
 }

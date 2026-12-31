@@ -41,8 +41,18 @@ pub enum JobEntry {
     Batch(Mutex<BatchJobContext>),
 }
 
+#[derive(Default)]
+struct StagedJobFiles {
+    /// fileId → 原始字节
+    files: HashMap<String, Vec<u8>>,
+    /// 字段（"key"/"value"）→ 当前 fileId（同字段重新选择时替换旧句柄，单对话框暂存 ≤ 32 MiB）
+    by_field: HashMap<String, String>,
+}
+
 pub struct JobRegistry {
     inner: Mutex<HashMap<String, JobEntry>>,
+    /// job_id → send_file_load 暂存文件表（纯内存，不落盘；job_close 释放）
+    staged: Mutex<HashMap<String, StagedJobFiles>>,
 }
 
 fn duplicate_job(job_id: &str) -> KmError {
@@ -55,6 +65,7 @@ impl JobRegistry {
     pub fn new() -> Self {
         Self {
             inner: Mutex::new(HashMap::new()),
+            staged: Mutex::new(HashMap::new()),
         }
     }
 
@@ -165,11 +176,38 @@ impl JobRegistry {
         }
     }
 
-    pub fn close(&self, job_id: &str) {
-        let mut map = self.lock();
-        if matches!(map.get(job_id), Some(JobEntry::Batch(_))) {
-            map.remove(job_id);
+    /// 暂存 send_file_load 读到的字节（按 job_id 名下、按 fileId 索引）；同字段再次加载替换旧句柄。
+    /// 返回后端生成的 fileId（UUID v4）。
+    pub fn stage_file(&self, job_id: &str, field: &str, bytes: Vec<u8>) -> String {
+        let file_id = uuid::Uuid::new_v4().to_string();
+        let mut staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        let entry = staged.entry(job_id.to_string()).or_default();
+        if let Some(old_id) = entry.by_field.insert(field.to_string(), file_id.clone()) {
+            entry.files.remove(&old_id);
         }
+        entry.files.insert(file_id.clone(), bytes);
+        file_id
+    }
+
+    /// 取该 job_id 名下的暂存文件字节；未知/已释放/不属于该 job 返回 None。
+    pub fn get_staged(&self, job_id: &str, file_id: &str) -> Option<Vec<u8>> {
+        let staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        staged
+            .get(job_id)
+            .and_then(|entry| entry.files.get(file_id))
+            .cloned()
+    }
+
+    /// 幂等：释放批量 job 上下文 + 该 job_id 下全部暂存文件句柄（单条/批量均适用；无上下文返回成功）。
+    pub fn close(&self, job_id: &str) {
+        {
+            let mut map = self.lock();
+            if matches!(map.get(job_id), Some(JobEntry::Batch(_))) {
+                map.remove(job_id);
+            }
+        }
+        let mut staged = self.staged.lock().unwrap_or_else(|e| e.into_inner());
+        staged.remove(job_id);
     }
 }
 

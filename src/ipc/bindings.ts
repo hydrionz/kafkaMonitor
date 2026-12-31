@@ -37,6 +37,10 @@ export const commands = {
 	messageSendBatch: (req: BatchSendRequest, options?: InvokeOptions) => __TAURI_INVOKE<BatchSendResult>("message_send_batch", { req }, options),
 	batchRetry: (req: JobRef, options?: InvokeOptions) => __TAURI_INVOKE<BatchSendResult>("batch_retry", { req }, options),
 	jobClose: (req: JobRef, options?: InvokeOptions) => __TAURI_INVOKE<null>("job_close", { req }, options),
+	messagesExport: (req: ExportRequest, options?: InvokeOptions) => __TAURI_INVOKE<ExportResult>("messages_export", { req }, options),
+	messagesSort: (req: SortRequest, options?: InvokeOptions) => __TAURI_INVOKE<SortResult>("messages_sort", { req }, options),
+	/** OPT-06 文件加载发送（#34）：读取本地文件一次并暂存到该 job_id 名下（内存），返回 fileId 句柄与 2 KiB 预览。 */
+	sendFileLoad: (req: SendFileLoadRequest, options?: InvokeOptions) => __TAURI_INVOKE<LoadedFile>("send_file_load", { req }, options),
 };
 
 /** Events */
@@ -123,12 +127,14 @@ export type BatchSendResult = {
 	failed: BatchFailure[],
 };
 
-export type BinaryFormat = "string" | "hex";
+export type BinaryFormat = "string" | "hex" | "file";
 
 export type BinaryInput = {
 	isNull: boolean,
 	format: BinaryFormat,
 	text: string,
+	/**  OPT-06（v1.3）：`format == "file"` 时引用 `send_file_load` 返回的句柄。 */
+	fileId?: string | null,
 };
 
 export type BrokerInfo = {
@@ -209,7 +215,24 @@ export type CreateTopicRequest = {
 	configs: CreateTopicConfig[],
 };
 
-export type ErrorCode = "invalid_input" | "invalid_regex" | "format_error" | "dns_failure" | "connection_timeout" | "connection_refused" | "tls_error" | "auth_failed" | "authorization_failed" | "broker_unavailable" | "topic_not_found" | "topic_already_exists" | "invalid_topic" | "invalid_partition_count" | "invalid_replication_factor" | "message_too_large" | "offset_out_of_range" | "send_timeout" | "too_many_messages_requested" | "cancelled" | "fetch_timeout" | "keyring_unavailable" | "config_corrupt" | "config_write_failed" | "file_io" | "schema_registry_error" | "unknown";
+export type ErrorCode = "invalid_input" | "invalid_regex" | "format_error" | "dns_failure" | "connection_timeout" | "connection_refused" | "tls_error" | "auth_failed" | "authorization_failed" | "broker_unavailable" | "topic_not_found" | "topic_already_exists" | "invalid_topic" | "invalid_partition_count" | "invalid_replication_factor" | "message_too_large" | "offset_out_of_range" | "send_timeout" | "file_too_large" | "too_many_messages_requested" | "cancelled" | "fetch_timeout" | "keyring_unavailable" | "config_corrupt" | "config_write_failed" | "file_io" | "schema_registry_error" | "unknown";
+
+/**  OPT-04 导出格式（v1.3）。 */
+export type ExportFormat = "raw_bundle" | "csv" | "json";
+
+export type ExportRequest = {
+	dataset_id: string,
+	indices: number[],
+	format: ExportFormat,
+	path: string,
+};
+
+export type ExportResult = {
+	recordCount: number,
+	bytesWritten: number,
+	path: string,
+	datasetTruncated: boolean,
+};
 
 export type FetchRequest = {
 	/**  缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决） */
@@ -336,6 +359,13 @@ export type KmError = {
 
 export type Language = "zh-CN";
 
+export type LoadedFile = {
+	fileId: string,
+	path: string,
+	sizeBytes: number,
+	preview: FieldPreview,
+};
+
 export type LogLevel = "info" | "debug";
 
 export type Notice = {
@@ -411,6 +441,16 @@ export type SecretInput = {
 
 export type SecurityProtocol = "PLAINTEXT" | "SSL" | "SASL_PLAINTEXT" | "SASL_SSL";
 
+/**  OPT-06 文件加载目标字段（v1.3）。 */
+export type SendFileField = "key" | "value";
+
+export type SendFileLoadRequest = {
+	/**  缺失/非法由后端校验返回 `KmError{code: invalid_input}`（02 v1.2 增补裁决） */
+	job_id?: string,
+	field: SendFileField,
+	path: string,
+};
+
 export type SendHeader = {
 	key: string,
 	value: BinaryInput,
@@ -432,6 +472,8 @@ export type Settings = {
 	sendTimeoutMs: number,
 	showInternalTopics: boolean,
 	language: Language,
+	/**  OPT-07（v1.3）：旧 settings.json 缺该字段时读取为 system，并在加载后回写。 */
+	theme?: Theme,
 	logLevel: LogLevel,
 };
 
@@ -443,6 +485,7 @@ export type SettingsPatch = {
 	sendTimeoutMs?: number | null,
 	showInternalTopics?: boolean | null,
 	language?: Language | null,
+	theme?: Theme | null,
 	logLevel?: LogLevel | null,
 };
 
@@ -457,6 +500,21 @@ export type SingleSendRequest = {
 	headers: SendHeader[],
 };
 
+/**  OPT-03 表头排序列（v1.3）。 */
+export type SortColumn = "partition" | "offset" | "key" | "value" | "timestamp" | "headers";
+
+export type SortRequest = {
+	dataset_id: string,
+	indices: number[],
+	column: SortColumn,
+	desc: boolean,
+};
+
+export type SortResult = {
+	indices: number[],
+	count: number,
+};
+
 export type TestResult = {
 	ok: boolean,
 	brokerCount?: number | null,
@@ -464,6 +522,9 @@ export type TestResult = {
 	elapsedMs: number,
 	error?: KmError | null,
 };
+
+/**  OPT-07 主题（v1.3）：light | dark | system，默认 system。 */
+export type Theme = "light" | "dark" | "system";
 
 export type TimestampType = "create" | "append" | "unknown";
 

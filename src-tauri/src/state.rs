@@ -20,6 +20,8 @@ pub struct Dataset {
     pub topic: String,
     pub partition: Option<i32>,
     pub records: Vec<StoredRecord>,
+    /// 拉取时是否触及 64 MiB 预算上限（OPT-04 导出回显 datasetTruncated）
+    pub memory_budget_hit: bool,
 }
 
 pub struct AppState {
