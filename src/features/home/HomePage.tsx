@@ -1,6 +1,7 @@
 // 开始页 / 欢迎页（无标签时的空状态与引导；对应 02 P-01 空状态）
 import { appStore, useAppState } from "../../app/store";
 import { Icon } from "../../app/icons";
+import appIconUrl from "../../assets/app-icon.svg";
 
 export function HomePage() {
   const st = useAppState();
@@ -8,9 +9,7 @@ export function HomePage() {
   return (
     <div className="home">
       <div className="home-hero">
-        <div className="home-logo" aria-hidden="true">
-          K
-        </div>
+        <img className="home-logo" src={appIconUrl} alt="" aria-hidden="true" />
         <div>
           <h1>Kafka Monitor</h1>
           <p>Kafka 开发调试客户端{info ? " · v" + info.version + " · " + info.os : ""}</p>

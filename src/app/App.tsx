@@ -17,6 +17,7 @@ import { ConnectionDialog } from "../features/connections/ConnectionDialog";
 import { SendDialog } from "../features/send/SendDialog";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Modal } from "./ui";
+import appIconUrl from "../assets/app-icon.svg";
 
 function TabContent({ tab, active }: { tab: Tab; active: boolean }) {
   switch (tab.kind) {
@@ -392,9 +393,7 @@ export default function App() {
       <div id="app">
         <header id="titlebar">
           <div className="brand">
-            <span className="brand-logo" aria-hidden="true">
-              K
-            </span>
+            <img className="brand-logo" src={appIconUrl} alt="" aria-hidden="true" />
             <span className="brand-name">Kafka Monitor</span>
             <span className="brand-sub">Kafka 开发调试客户端</span>
           </div>
