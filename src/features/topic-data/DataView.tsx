@@ -160,6 +160,12 @@ export function DataView({ tab, active }: ViewProps) {
   const detailCache = useRef<Map<string, RenderedField>>(new Map());
   const selectSeq = useRef(0);
 
+  // OPT-03 表头排序：未排序 → 升序 → 降序 → 取消（走后端 messages_sort，仅对当前命中集合生效）
+  const [sort, setSort] = useState<{ column: ColId; desc: boolean } | null>(null);
+  const [sortResult, setSortResult] = useState<{ base: number[]; indices: number[] } | null>(null);
+  const [sortPending, setSortPending] = useState(false);
+  const sortSeq = useRef(0);
+
   // 列表 / 详情 水平分隔条：比例持久化到 ui_state.detailRatio（双击复位到默认 0.4）
   const [detailRatio, setDetailRatioLocal] = useState<number>(st.detailRatio);
   const ratioRef = useRef(detailRatio);
@@ -323,6 +329,10 @@ export function DataView({ tab, active }: ViewProps) {
       detailCache.current.clear();
       setDetail(null);
       setSelectedIndex(null);
+      setSort(null);
+      setSortResult(null);
+      setSortPending(false);
+      sortSeq.current++;
       setMatched(null);
       setFilterActive(false);
       setFilterError(null);
@@ -515,10 +525,47 @@ export function DataView({ tab, active }: ViewProps) {
   // -------------------------------------------------------------------------
   // 派生数据
   // -------------------------------------------------------------------------
-  const visibleIndices = useMemo(() => {
+  // 当前命中集合（无过滤 = 全部已加载行；有过滤 = messages_filter 命中索引）
+  const baseIndices = useMemo(() => {
     if (filterActive && matched) return matched;
     return rows.map((_, i) => i);
   }, [filterActive, matched, rows]);
+
+  // OPT-03：对当前命中集合走后端 messages_sort；过滤变化后按同一列/方向重新排序（不重新请求 Kafka）
+  useEffect(() => {
+    const dsId = datasetIdRef.current;
+    if (!sort || !datasetId || !dsId) {
+      setSortResult(null);
+      setSortPending(false);
+      return;
+    }
+    const seq = ++sortSeq.current;
+    let timer: number | null = window.setTimeout(() => {
+      if (sortSeq.current === seq) setSortPending(true);
+    }, 200);
+    void ipc
+      .messagesSort({ dataset_id: datasetId, indices: baseIndices, column: sort.column, desc: sort.desc })
+      .then((res) => {
+        if (sortSeq.current !== seq || datasetIdRef.current !== datasetId) return;
+        if (timer != null) window.clearTimeout(timer);
+        timer = null;
+        setSortResult({ base: baseIndices, indices: res.indices });
+        setSortPending(false);
+      })
+      .catch((e) => {
+        if (sortSeq.current !== seq) return;
+        if (timer != null) window.clearTimeout(timer);
+        timer = null;
+        setSortPending(false);
+        setSortResult(null);
+        appStore.toast("排序失败：" + toKmError(e).message, "error");
+      });
+    return () => {
+      if (timer != null) window.clearTimeout(timer);
+    };
+  }, [datasetId, baseIndices, sort]);
+
+  const visibleIndices = sort && sortResult && sortResult.base === baseIndices ? sortResult.indices : baseIndices;
 
   const jobProgress = loading && jobIdRef.current ? st.jobProgress[jobIdRef.current] ?? null : null;
   const limitMiB = settings ? settings.detailRenderLimitBytes / 1048576 : 1;
@@ -598,6 +645,13 @@ export function DataView({ tab, active }: ViewProps) {
     listRef.current?.scrollTo({ top: 0 });
   }, [datasetId]);
 
+  const clickSort = (column: ColId) => {
+    setSort((prev) => (!prev || prev.column !== column ? { column, desc: false } : !prev.desc ? { column, desc: true } : null));
+  };
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: 0 });
+  }, [sort]);
+
   // -------------------------------------------------------------------------
   // JSX 片段
   // -------------------------------------------------------------------------
@@ -646,8 +700,25 @@ export function DataView({ tab, active }: ViewProps) {
       >
         <div className="msg-head" role="row" style={{ gridTemplateColumns: gridTemplate }}>
           {cols.map((c) => (
-            <div key={c.id} role="columnheader" className={"mhead col-" + c.id}>
-              <span className="mhead-label">{c.label}</span>
+            <div
+              key={c.id}
+              role="columnheader"
+              aria-sort={sort?.column === c.id ? (sort.desc ? "descending" : "ascending") : "none"}
+              className={"mhead col-" + c.id}
+            >
+              <button
+                type="button"
+                className={"mhead-btn" + (sort?.column === c.id ? " active" : "")}
+                title={c.label + "：点击排序（升序 → 降序 → 取消）"}
+                onClick={() => clickSort(c.id)}
+              >
+                <span className="mhead-text">{c.label}</span>
+                {sort?.column === c.id && (
+                  <span className="sort-arrow" aria-hidden="true">
+                    {sort.desc ? "▼" : "▲"}
+                  </span>
+                )}
+              </button>
               <span
                 className="col-resizer"
                 role="separator"
@@ -1147,7 +1218,10 @@ export function DataView({ tab, active }: ViewProps) {
             {filterError.hint ? "（" + filterError.hint + "）" : ""}
           </div>
         )}
-        <div className="dv-hintline">{summaryNode}</div>
+        <div className="dv-hintline">
+          {summaryNode}
+          {sortPending && <span className="muted"> · 排序中…</span>}
+        </div>
       </div>
 
       {(loading || stale || cancelled || fetchError || memoryHit) && (

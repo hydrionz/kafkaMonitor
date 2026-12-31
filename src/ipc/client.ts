@@ -9,6 +9,7 @@ import type {
   ConnectionDraft,
   ConnectionStatusEvent,
   CreateTopicRequest,
+  ExportRequest,
   FetchRequest,
   FilterRequest,
   JobProgressEvent,
@@ -17,8 +18,10 @@ import type {
   RenderRequest,
   SaveRequest,
   SecretInput,
+  SendFileLoadRequest,
   SettingsPatch,
   SingleSendRequest,
+  SortRequest,
   TopicPrefs,
   UiState,
 } from "./bindings";
@@ -66,9 +69,12 @@ export const ipc = {
   messageRender: (req: RenderRequest) => commands.messageRender(req),
   messagesFilter: (req: FilterRequest) => commands.messagesFilter(req),
   messageSave: (req: SaveRequest) => commands.messageSave(req),
+  messagesExport: (req: ExportRequest) => commands.messagesExport(req),
+  messagesSort: (req: SortRequest) => commands.messagesSort(req),
 
   // 发送
   messageSend: (req: SingleSendRequest) => commands.messageSend(req),
+  sendFileLoad: (req: SendFileLoadRequest) => commands.sendFileLoad(req),
   messageSendBatch: (req: BatchSendRequest) => commands.messageSendBatch(req),
   batchRetry: (jobId: string) => commands.batchRetry({ job_id: jobId } satisfies JobRef),
   jobClose: (jobId: string) => voided(commands.jobClose({ job_id: jobId } satisfies JobRef)),
