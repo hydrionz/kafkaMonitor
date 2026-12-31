@@ -1,8 +1,9 @@
-// 无边框窗口自定义标题栏：
-//  - 顶栏整体为 data-tauri-drag-region 可拖拽区（双击空白/标题区域切换最大化，按钮不触发）
-//  - 左上角 macOS 交通灯（红/黄/绿，hover 显示 ×/−/+，失焦转灰），调用 @tauri-apps/api/window
-//  - 四边 + 四角不可见 resize 手柄（调用 startResizeDragging）用于无边框窗口缩放
-//  - 最大化状态通过 isMaximized() + onResized（以及 DOM resize）联动，绿色按钮 glyph 随之切换
+// 平台化窗口顶部栏（无边框自定义标题栏）：
+//  - Windows / Linux：无边框窗口 + 右侧 Windows 风格窗口按钮（最小化 / 最大化-还原 / 关闭），整条顶栏为 data-tauri-drag-region 拖拽区
+//  - macOS：Backend 启用原生标题栏 Overlay（decorations:true, titleBarStyle:"Overlay"）；前端不渲染任何自定义窗口按钮，
+//    仅顶栏左侧留出约 78px 原生交通灯空位并保留拖拽区
+//  - 双击顶栏空白/标题区调用 getCurrentWindow().toggleMaximize()（按钮不触发）；最大化状态共享 store 联动按钮 glyph 与缩放手柄
+//  - Windows/Linux 四周不可见 resize 手柄调用 startResizeDragging（macOS 使用原生窗口边缘缩放，不渲染）
 import { useSyncExternalStore } from "react";
 import type { MouseEvent as ReactMouseEvent } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -13,6 +14,9 @@ import appIconUrl from "../assets/app-icon.svg";
 type Win = ReturnType<typeof getCurrentWindow>;
 type ResizeDir = "East" | "North" | "NorthEast" | "NorthWest" | "South" | "SouthEast" | "SouthWest" | "West";
 
+/** macOS 判定（按需求：navigator.userAgent 含 Mac）。macOS 不渲染自定义窗口按钮。 */
+export const IS_MAC = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent || "");
+
 function currentWin(): Win | null {
   try {
     if (typeof window !== "undefined" && "__TAURI_INTERNALS__" in window) return getCurrentWindow();
@@ -22,17 +26,15 @@ function currentWin(): Win | null {
   return null;
 }
 
-// 模块级共享窗口状态：TopBar / App / ResizeHandles 共用同一份最大化与焦点状态
-type WindowUiState = { maximized: boolean; focused: boolean };
-let windowUi: WindowUiState = { maximized: false, focused: true };
+// 模块级共享窗口状态：TopBar / App / ResizeHandles 共用同一份最大化状态
+let windowMaximized = false;
 const windowUiListeners = new Set<() => void>();
 let syncWindowState: () => void = () => undefined;
 let windowSyncWired = false;
 
-function setWindowUi(patch: Partial<WindowUiState>): void {
-  const next = { ...windowUi, ...patch };
-  if (next.maximized === windowUi.maximized && next.focused === windowUi.focused) return;
-  windowUi = next;
+function setWindowMaximized(next: boolean): void {
+  if (next === windowMaximized) return;
+  windowMaximized = next;
   windowUiListeners.forEach((cb) => cb());
 }
 
@@ -44,7 +46,7 @@ function ensureWindowSync(): void {
     if (!win) return;
     void win
       .isMaximized()
-      .then((v) => setWindowUi({ maximized: v }))
+      .then((v) => setWindowMaximized(v))
       .catch(() => undefined);
   };
   syncWindowState = sync;
@@ -54,13 +56,11 @@ function ensureWindowSync(): void {
       .catch(() => undefined);
   }
   window.addEventListener("resize", sync);
-  window.addEventListener("focus", () => setWindowUi({ focused: true }));
-  window.addEventListener("blur", () => setWindowUi({ focused: false }));
   sync();
 }
 
-/** 订阅窗口最大化状态与焦点状态（失焦时交通灯转灰）；refresh 用于主动重新查询最大化状态。 */
-export function useWindowState(): { maximized: boolean; focused: boolean; refresh: () => void } {
+/** 订阅窗口最大化状态；refresh 用于主动重新查询（toggleMaximize 后调用，保证状态即时联动）。 */
+export function useWindowState(): { maximized: boolean; refresh: () => void } {
   useSyncExternalStore(
     (cb) => {
       ensureWindowSync();
@@ -69,56 +69,57 @@ export function useWindowState(): { maximized: boolean; focused: boolean; refres
         windowUiListeners.delete(cb);
       };
     },
-    () => windowUi,
-    () => windowUi,
+    () => windowMaximized,
+    () => windowMaximized,
   );
-  return { maximized: windowUi.maximized, focused: windowUi.focused, refresh: () => syncWindowState() };
+  return { maximized: windowMaximized, refresh: () => syncWindowState() };
 }
 
-function Glyph({ kind, maximized }: { kind: "close" | "min" | "max"; maximized?: boolean }) {
+/** Windows 风格窗口按钮图标（— / □ / ❐ / ✕），16px 网格内 11px 线形。 */
+function WinGlyph({ kind }: { kind: "min" | "max" | "restore" | "close" }) {
   const common = {
-    viewBox: "0 0 8 8",
-    width: 8,
-    height: 8,
+    viewBox: "0 0 12 12",
+    width: 11,
+    height: 11,
     fill: "none",
     stroke: "currentColor",
     strokeWidth: 1.1,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
+    strokeLinecap: "butt" as const,
+    strokeLinejoin: "miter" as const,
     "aria-hidden": true,
   };
-  if (kind === "close") {
-    return (
-      <svg {...common}>
-        <path d="M1.6 1.6l4.8 4.8M6.4 1.6L1.6 6.4" />
-      </svg>
-    );
-  }
   if (kind === "min") {
     return (
       <svg {...common}>
-        <path d="M1.2 4h5.6" />
+        <path d="M1.5 6h9" />
       </svg>
     );
   }
-  if (maximized) {
+  if (kind === "max") {
     return (
       <svg {...common}>
-        <rect x="1.1" y="2.9" width="4" height="4" rx="0.7" />
-        <path d="M2.9 1.1h4v4" />
+        <rect x="1.7" y="1.7" width="8.6" height="8.6" rx="0.5" />
+      </svg>
+    );
+  }
+  if (kind === "restore") {
+    return (
+      <svg {...common}>
+        <rect x="1.5" y="3.7" width="6.8" height="6.8" rx="0.6" />
+        <path d="M4 3.7V2.3a.6.6 0 0 1 .6-.6h5.1a.6.6 0 0 1 .6.6v5.1a.6.6 0 0 1-.6.6H8.3" />
       </svg>
     );
   }
   return (
-    <svg {...common}>
-      <path d="M4 1.2v5.6M1.2 4h5.6" />
+    <svg {...common} strokeLinecap="round">
+      <path d="M1.8 1.8l8.4 8.4M10.2 1.8l-8.4 8.4" />
     </svg>
   );
 }
 
 export function TopBar() {
   const st = useAppState();
-  const { maximized, focused, refresh } = useWindowState();
+  const { maximized, refresh } = useWindowState();
 
   const minimize = () => {
     const w = currentWin();
@@ -144,48 +145,14 @@ export function TopBar() {
   };
 
   return (
-    <header id="topbar" data-tauri-drag-region onDoubleClick={onBarDoubleClick}>
-      <div className={"traffic-lights" + (focused ? "" : " inactive")} role="group" aria-label="窗口控制">
-        <button type="button" className="tl tl-close" aria-label="关闭窗口" title="关闭" onClick={closeWin}>
-          <span className="tl-glyph">
-            <Glyph kind="close" />
-          </span>
-        </button>
-        <button type="button" className="tl tl-min" aria-label="最小化" title="最小化" onClick={minimize}>
-          <span className="tl-glyph">
-            <Glyph kind="min" />
-          </span>
-        </button>
-        <button
-          type="button"
-          className="tl tl-max"
-          aria-label={maximized ? "还原窗口" : "最大化"}
-          title={maximized ? "还原窗口（双击标题栏）" : "最大化（双击标题栏）"}
-          onClick={toggleMax}
-        >
-          <span className="tl-glyph">
-            <Glyph kind="max" maximized={maximized} />
-          </span>
-        </button>
-      </div>
+    <header id="topbar" className={IS_MAC ? "is-mac" : "is-win"} data-tauri-drag-region onDoubleClick={onBarDoubleClick}>
+      {IS_MAC && <div className="topbar-mac-space" data-tauri-drag-region aria-hidden="true" />}
 
       <div className="topbar-brand" data-tauri-drag-region>
         <img className="brand-logo" src={appIconUrl} alt="" aria-hidden="true" />
         <span className="brand-name" data-tauri-drag-region>
           Kafka Monitor
         </span>
-        <span className="brand-sub" data-tauri-drag-region>
-          Kafka 开发调试客户端
-        </span>
-      </div>
-
-      <div className="topbar-actions">
-        <button type="button" className="btn primary" onClick={() => appStore.openDialog({ kind: "connection" })}>
-          <Icon name="plus" /> 新建连接
-        </button>
-        <button type="button" className="btn" title="刷新当前页面与树（F5）" onClick={() => appStore.refreshActive()}>
-          <Icon name="refresh" /> 刷新
-        </button>
       </div>
 
       <div className="topbar-drag" data-tauri-drag-region aria-hidden="true" />
@@ -197,10 +164,42 @@ export function TopBar() {
           </span>
         )}
         <span className="topbar-divider" aria-hidden="true" />
-        <button type="button" className="btn" onClick={() => appStore.openDialog({ kind: "settings" })}>
-          <Icon name="gear" /> 设置
+        <button
+          type="button"
+          className="btn icon"
+          title="设置"
+          aria-label="设置"
+          onClick={() => appStore.openDialog({ kind: "settings" })}
+        >
+          <Icon name="gear" />
         </button>
       </div>
+
+      {!IS_MAC && (
+        <div className="window-controls" role="group" aria-label="窗口控制">
+          <button type="button" className="wbtn wbtn-min" title="最小化" aria-label="最小化" onClick={minimize}>
+            <span className="wbtn-glyph">
+              <WinGlyph kind="min" />
+            </span>
+          </button>
+          <button
+            type="button"
+            className="wbtn wbtn-max"
+            title={maximized ? "还原" : "最大化"}
+            aria-label={maximized ? "还原窗口" : "最大化"}
+            onClick={toggleMax}
+          >
+            <span className="wbtn-glyph">
+              <WinGlyph kind={maximized ? "restore" : "max"} />
+            </span>
+          </button>
+          <button type="button" className="wbtn wbtn-close" title="关闭" aria-label="关闭窗口" onClick={closeWin}>
+            <span className="wbtn-glyph">
+              <WinGlyph kind="close" />
+            </span>
+          </button>
+        </div>
+      )}
     </header>
   );
 }
@@ -216,10 +215,10 @@ const RESIZE_DIRS: { dir: ResizeDir; cls: string }[] = [
   { dir: "SouthWest", cls: "rh-sw" },
 ];
 
-/** 无边框窗口缩放：贴边 4px 的不可见手柄 + 四角 10px；最大化时隐藏。 */
+/** 无边框窗口缩放手柄（仅 Windows/Linux）：贴边 4px / 四角 10px；最大化时隐藏。 */
 export function ResizeHandles() {
   const { maximized } = useWindowState();
-  if (!currentWin() || maximized) return null;
+  if (IS_MAC || maximized || !currentWin()) return null;
   return (
     <div className="resize-layer" aria-hidden="true">
       {RESIZE_DIRS.map(({ dir, cls }) => (

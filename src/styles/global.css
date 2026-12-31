@@ -110,27 +110,11 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6);
   user-select: none; position: relative; z-index: 30;
 }
-/* macOS 交通灯 */
-.traffic-lights { display: flex; align-items: center; gap: 8px; padding-right: 6px; flex: 0 0 auto; }
-.tl {
-  width: 12px; height: 12px; padding: 0; border-radius: 50%; border: none; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .18);
-  transition: filter .12s, background .15s;
-}
-.tl-close { background: #ff5f57; }
-.tl-min { background: #febc2e; }
-.tl-max { background: #28c840; }
-.tl:hover { filter: brightness(.94); }
-.tl-glyph { display: inline-flex; align-items: center; justify-content: center; opacity: 0; color: rgba(0, 0, 0, .55); transition: opacity .1s; pointer-events: none; }
-.traffic-lights:hover .tl-glyph, .traffic-lights:focus-within .tl-glyph { opacity: 1; }
-.traffic-lights.inactive .tl { background: #d1d1d6; box-shadow: inset 0 0 0 .5px rgba(0, 0, 0, .08); }
-.traffic-lights.inactive .tl-glyph { opacity: 0 !important; }
+/* 平台化窗口按钮（Windows 风格右侧按钮 / macOS 原生交通灯留白）见文件末尾规则 */
 .topbar-brand { display: flex; align-items: center; gap: 7px; padding: 4px 6px 4px 2px; border-radius: 8px; flex: 0 0 auto; }
 .brand-logo { width: 20px; height: 20px; border-radius: 6px; display: block; flex: 0 0 auto; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .18)); }
 .brand-name { font-size: 13px; font-weight: 650; letter-spacing: .2px; color: var(--text); }
 .brand-sub { font-size: 11.5px; color: var(--text-3); margin-left: 2px; }
-.topbar-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-left: 2px; }
 .topbar-drag { flex: 1 1 auto; align-self: stretch; min-width: 24px; }
 .topbar-right { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .topbar-divider { width: 1px; height: 18px; background: var(--border-strong); opacity: .7; }
@@ -156,7 +140,8 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
   -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
   border-right: 1px solid var(--hairline);
 }
-.sidebar-head { display: flex; align-items: baseline; justify-content: space-between; padding: 10px 12px 6px; }
+.sidebar-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 10px 6px 12px; }
+.sidebar-new { height: 24px; padding: 0 8px; font-size: 11.5px; border-radius: 7px; }
 .sidebar-title { font-weight: 700; font-size: 11.5px; letter-spacing: .4px; color: var(--text-2); text-transform: uppercase; }
 .sidebar-hint { font-size: 11px; color: var(--text-3); }
 #tree { flex: 1 1 auto; overflow: auto; padding: 2px 8px 18px; outline: none; }
@@ -422,9 +407,18 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
 .dv-error { color: var(--red); font-size: 12px; background: var(--red-bg); border: 1px solid var(--red-border); padding: 4px 10px; border-radius: 8px; }
 .dv-hintline { font-size: 12px; color: var(--text-2); min-height: 17px; }
 #dv-notices { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; max-height: 120px; overflow: auto; }
-.dv-list { flex: 1 1 0; min-height: 150px; overflow: auto; display: flex; flex-direction: column; }
+.dv-split { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.dv-split.resizing { user-select: none; cursor: row-resize; }
+.dv-list { min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .dv-list > .empty-state { flex: 1 1 auto; }
-.dv-detail { flex: 0 1 auto; max-height: 46%; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+.dv-splitter { flex: 0 0 12px; position: relative; cursor: row-resize; touch-action: none; outline: none; }
+.dv-splitter::after {
+  content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  width: 46px; height: 4px; border-radius: 999px; background: rgba(0, 0, 0, .16);
+  transition: background .12s, width .12s;
+}
+.dv-splitter:hover::after, .dv-splitter:focus-visible::after, .dv-split.resizing .dv-splitter::after { background: var(--accent); width: 64px; }
+.dv-detail { min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .dv-detail .detail-empty { min-height: 64px; padding: 10px; }
 
 .msg-table { table-layout: fixed; width: 100%; min-width: 760px; }
@@ -681,3 +675,46 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
 .hidden-input { display: none !important; }
 
 /* 旧 titlebar-right 规则已移除（顶栏见 #topbar） */
+
+
+/* --------------------------------------------------------------------------
+   平台化窗口顶栏（Windows/Linux 右侧窗口按钮；macOS 原生 Overlay 交通灯留白）
+   -------------------------------------------------------------------------- */
+#topbar.is-win { padding-right: 0; }
+#topbar.is-mac { padding-left: 0; }
+.topbar-mac-space { width: 78px; flex: 0 0 78px; align-self: stretch; }
+.window-controls { display: flex; align-self: stretch; flex: 0 0 auto; margin-left: 2px; }
+.wbtn {
+  width: 46px; height: 100%; padding: 0; border: none; background: transparent; color: var(--text);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  transition: background .1s, color .1s;
+}
+.wbtn:hover { background: rgba(0, 0, 0, .06); }
+.wbtn:active { background: rgba(0, 0, 0, .10); }
+.wbtn-glyph { display: inline-flex; align-items: center; justify-content: center; pointer-events: none; }
+.wbtn-close:hover { background: #e81123; color: #fff; }
+.wbtn-close:active { background: #c50f1f; color: #fff; }
+.topbar-right .btn.icon { width: 30px; height: 30px; }
+
+/* --------------------------------------------------------------------------
+   设置对话框：左侧分类导航 + 右侧分组内容（macOS 设置风格）
+   -------------------------------------------------------------------------- */
+.settings-modal-body { padding: 0; }
+.settings-layout { display: flex; height: 440px; max-height: calc(100vh - 170px); min-height: 320px; }
+.settings-nav {
+  width: 176px; flex: 0 0 176px; padding: 10px 8px;
+  background: rgba(245, 245, 247, .7); border-right: 1px solid rgba(0, 0, 0, .07);
+  display: flex; flex-direction: column; gap: 3px; overflow: auto; border-radius: 16px 0 0 16px;
+}
+.settings-nav-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 10px;
+  border: none; border-radius: 8px; background: transparent; font-size: 12.5px; color: var(--text);
+  cursor: pointer; text-align: left; white-space: nowrap; transition: background .12s, color .12s;
+}
+.settings-nav-item:hover { background: rgba(0, 0, 0, .05); }
+.settings-nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.settings-nav-item .ico { color: currentColor; }
+.settings-pane { flex: 1 1 auto; min-width: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 18px; display: flex; flex-direction: column; gap: 14px; }
+.settings-pane .chk { white-space: normal; align-items: flex-start; }
+.settings-pane .chk input { margin-top: 2px; }
+.settings-pane-title { font-size: 15px; font-weight: 700; color: var(--text); }

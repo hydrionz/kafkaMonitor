@@ -348,6 +348,13 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // 禁止浏览器默认右键菜单（树节点等自定义右键菜单由各自的 onContextMenu 处理；输入框仍可正常编辑/选择/快捷键复制粘贴）
+  useEffect(() => {
+    const onCtx = (e: MouseEvent) => e.preventDefault();
+    document.addEventListener("contextmenu", onCtx);
+    return () => document.removeEventListener("contextmenu", onCtx);
+  }, []);
+
   if (!st.ready) {
     if (st.initError) {
       return (
@@ -377,7 +384,14 @@ export default function App() {
           <aside id="sidebar" aria-label="Clusters 树">
             <div className="sidebar-head">
               <span className="sidebar-title">Clusters</span>
-              <span className="sidebar-hint">右键节点查看菜单</span>
+              <button
+                type="button"
+                className="btn sm primary sidebar-new"
+                title="新建连接"
+                onClick={() => appStore.openDialog({ kind: "connection" })}
+              >
+                <Icon name="plus" /> 新建连接
+              </button>
             </div>
             <Tree />
             <SidebarResizer />
