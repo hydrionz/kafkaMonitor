@@ -8,9 +8,10 @@ export function Modal(props: {
   width?: number;
   onClose: () => void;
   footer?: ReactNode;
+  bodyClassName?: string;
   children: ReactNode;
 }) {
-  const { title, width = 560, onClose, footer, children } = props;
+  const { title, width = 560, onClose, footer, bodyClassName, children } = props;
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
@@ -51,7 +52,7 @@ export function Modal(props: {
             <Icon name="x" />
           </button>
         </div>
-        <div className="dialog-body">{children}</div>
+        <div className={"dialog-body" + (bodyClassName ? " " + bodyClassName : "")}>{children}</div>
         {footer != null && <div className="dialog-foot">{footer}</div>}
       </div>
     </div>
