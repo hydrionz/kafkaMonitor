@@ -199,7 +199,7 @@ function StatusBar() {
     <footer id="statusbar">
       <div className="sb-left">{left}</div>
       <div className="sb-right">
-        {tasks.length ? (
+        {tasks.length > 0 && (
           <span className="sb-tasks">
             后台任务：
             {tasks.map(([jobId, t]) => (
@@ -212,10 +212,7 @@ function StatusBar() {
               </span>
             ))}
           </span>
-        ) : (
-          <span className="sb-muted">后台任务：无</span>
         )}
-        <span className="sb-chip">本地优先 · 无遥测</span>
       </div>
     </footer>
   );
