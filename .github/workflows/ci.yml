@@ -80,7 +80,10 @@ jobs:
             bundles: |
               target/release/bundle/msi/*.msi
               target/release/bundle/nsis/*.exe
-          - os: macos-14
+          # arm64 runner。macos-14 已被 GitHub 退役（run 52919446399 实测 annotation：
+          # "The configuration 'macos-14-arm64-us-default' is not supported"）；
+          # 公开仓可用的 arm64 标签为 macos-latest / macos-15 / macos-26（见 docs/05 §5.3）
+          - os: macos-latest
             artifact: macos-universal
             tauri_args: --target universal-apple-darwin
             bundles: |
