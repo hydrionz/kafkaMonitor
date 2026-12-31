@@ -51,12 +51,23 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: 1.101.0
-          components: clippy
+          components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
         with:
           key: lint-test
           save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      # 轻量门禁（不依赖编译产物）：Rust 格式检查 + 依赖许可证/安全公告检查
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: cargo deny check
+        run: cargo deny check
 
       # tauri-build 需要 frontendDist(../dist) 存在，先构建前端
       - name: Frontend install & build
@@ -191,6 +202,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download platform artifacts
         uses: actions/download-artifact@v4
         with:
@@ -208,13 +221,52 @@ jobs:
           ls -l release-assets
           sha256sum release-assets/*
 
+      - name: Build release notes (CHANGELOG section + asset/install hints)
+        run: |
+          # 版本变更段落取自 CHANGELOG.md 的 `## [<version>]` 小节（Keep a Changelog）；缺失时回退到链接
+          ver="${GITHUB_REF_NAME#v}"
+          awk -v ver="$ver" '
+            index($0, "## [" ver "]") == 1 { found = 1; print; next }
+            found && (/^## / || /^\[[^]]+\]:/) { exit }
+            found { print }
+          ' CHANGELOG.md > notes-section.md || true
+          if [ ! -s notes-section.md ]; then
+            printf '## 变更记录\n\n- 详见 [CHANGELOG.md](https://github.com/%s/blob/main/CHANGELOG.md)\n' "$GITHUB_REPOSITORY" > notes-section.md
+          fi
+          cat > release-notes-appendix.md <<'EOF'
+          ## 资产说明（三平台）
+          | 平台 | 文件 | 说明 |
+          |---|---|---|
+          | Windows x64 | `Kafka Monitor_*_x64_en-US.msi`、`Kafka Monitor_*_x64-setup.exe` | MSI（WiX）与 NSIS 安装包（含 WebView2 引导） |
+          | macOS（Universal） | `Kafka Monitor_*_universal.dmg` | 同时支持 Intel 与 Apple Silicon |
+          | Linux x64 | `*.deb`、`*.rpm`、`*.AppImage` | 在 Ubuntu 22.04 构建（glibc 2.35 基线） |
+
+          ## 安装与运行提示（未签名包）
+          - **Windows**：首次运行可能出现 SmartScreen 提示（“Windows 已保护你的电脑”），请点击“更多信息 → 仍要运行”；需要 WebView2 Runtime（Windows 10/11 一般已预装）。
+          - **macOS**：未做 Apple Developer ID 签名与公证，首次打开请右键点击图标选择“打开”，或在终端执行 `xattr -dr com.apple.quarantine "/Applications/Kafka Monitor.app"` 移除隔离属性。
+          - **Linux**：需要 WebKitGTK 4.1（如 `libwebkit2gtk-4.1-0`）与 GTK3 运行环境；AppImage 需先 `chmod +x` 再运行；建议 Ubuntu 22.04+ / Debian 12+ / RHEL 9+。
+          - 各安装包为未签名构建包；文件大小与 SHA-256 见本 run 的 release job 日志（sha256sum 输出）。完整变更见仓库 CHANGELOG.md。
+          EOF
+          {
+            echo "Kafka Monitor ${GITHUB_REF_NAME}（三平台桌面客户端，未签名构建）"
+            echo ""
+            cat notes-section.md
+            echo ""
+            echo "---"
+            echo ""
+            cat release-notes-appendix.md
+          } > release-notes.md
+          cat release-notes.md
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: Kafka Monitor ${{ github.ref_name }}
-          prerelease: true
+          # v0.x 与带后缀（-rc/-beta 等）的 tag 标为预发布；v1.0.0 起为正式版（ENG-06 发版规则）
+          prerelease: ${{ startsWith(github.ref_name, 'v0.') || contains(github.ref_name, '-') }}
           fail_on_unmatched_files: true
+          body_path: release-notes.md
           files: |
             release-assets/*.msi
             release-assets/*.exe
@@ -222,23 +274,3 @@ jobs:
             release-assets/*.deb
             release-assets/*.rpm
             release-assets/*.AppImage
-          body: |
-            Kafka Monitor ${{ github.ref_name }} 初步测试版（预发布，未签名）
-
-            ## 版本说明
-            - 基于 Tauri 2 的跨平台 Kafka 桌面客户端，本版本为 MVP 功能范围的初步测试版，仅用于内部评估与试用。
-            - 主要功能：集群连接管理（PLAINTEXT / SASL / TLS，证书仅支持 PEM）；Brokers / Topics 浏览与创建；消息查看（按分区 / Offset / 时间读取、过滤、Text/Hex/JSON/XML 查看、保存原始字节）；单条与批量发送；消费组列表与详情（成员 / 提交位点 / Lag）；设置与日志。
-            - 本版本不含自动更新、遥测或外部网络请求；除用户配置的 Kafka 集群外不主动连接其他服务。
-
-            ## 资产说明（三平台）
-            | 平台 | 文件 | 说明 |
-            |---|---|---|
-            | Windows x64 | `Kafka Monitor_*_x64_en-US.msi`、`Kafka Monitor_*_x64-setup.exe` | MSI（WiX）与 NSIS 安装包（含 WebView2 引导） |
-            | macOS（Universal） | `Kafka Monitor_*_universal.dmg` | 同时支持 Intel 与 Apple Silicon |
-            | Linux x64 | `*.deb`、`*.rpm`、`*.AppImage` | 在 Ubuntu 22.04 构建（glibc 2.35 基线） |
-
-            ## 安装与运行提示（未签名包）
-            - **Windows**：首次运行可能出现 SmartScreen 提示（“Windows 已保护你的电脑”），请点击“更多信息 → 仍要运行”；需要 WebView2 Runtime（Windows 10/11 一般已预装）。
-            - **macOS**：未做 Apple Developer ID 签名与公证，首次打开请右键点击图标选择“打开”，或在终端执行 `xattr -dr com.apple.quarantine "/Applications/Kafka Monitor.app"` 移除隔离属性。
-            - **Linux**：需要 WebKitGTK 4.1（如 `libwebkit2gtk-4.1-0`）与 GTK3 运行环境；AppImage 需先 `chmod +x` 再运行；建议 Ubuntu 22.04+ / Debian 12+ / RHEL 9+。
-            - 各安装包均为未签名内部测试包，文件大小与 SHA-256 见上方运行日志中的 `sha256sum` 输出或请自行校验。
