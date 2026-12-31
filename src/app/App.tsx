@@ -1,5 +1,5 @@
 // 应用外壳（P-01）：无边框自定义顶栏（交通灯 + 拖拽区）/ Clusters 树 / 标签栏 / 工作区 / 状态栏 / 弹窗宿 / Toast / 右键菜单
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { appStore, useAppState, type Tab } from "./store";
 import { Icon } from "./icons";
@@ -307,6 +307,75 @@ function ConfirmDialog(props: { title: string; message: ReactNode; confirmText: 
   );
 }
 
+// OPT-08 通用破坏性操作确认（EXT-02/04 复用）：必须输入资源名精确匹配（trim 后）才可确认
+function DangerConfirmDialog(props: {
+  title: string;
+  message: ReactNode;
+  resourceName: string;
+  resourceLabel?: string;
+  confirmText: string;
+  cancelText?: string;
+}) {
+  const [text, setText] = useState("");
+  const matched = text.trim() === props.resourceName;
+  const label = props.resourceLabel ?? "资源名";
+  const cancel = () => appStore.resolveDangerConfirm(false);
+  const confirm = () => {
+    if (matched) appStore.resolveDangerConfirm(true);
+  };
+  return (
+    <Modal
+      title={props.title}
+      width={520}
+      onClose={cancel}
+      footer={
+        <>
+          <button type="button" className="btn" onClick={cancel}>
+            {props.cancelText ?? "取消"}
+          </button>
+          <button
+            type="button"
+            className="btn danger solid"
+            disabled={!matched}
+            title={matched ? undefined : "请输入完整的" + label + "以启用确认"}
+            onClick={confirm}
+          >
+            {props.confirmText}
+          </button>
+        </>
+      }
+    >
+      <div className="form danger-confirm">
+        <div className="banner error">
+          <Icon name="warning" />
+          <div className="banner-main">{props.message}</div>
+        </div>
+        <div className="field">
+          <span className="field-label">
+            此操作不可撤销。请输入{label} <code className="danger-name">{props.resourceName}</code> 以确认：
+          </span>
+          <input
+            className={"input mono" + (text && !matched ? " invalid" : "")}
+            value={text}
+            autoComplete="off"
+            spellCheck={false}
+            placeholder={"输入 " + props.resourceName}
+            aria-label={"输入" + label + "以确认"}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                confirm();
+              }
+            }}
+          />
+          {text && !matched && <span className="err">与{label}不一致（需完全匹配，首尾空白忽略）</span>}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 function ModalHost() {
   const st = useAppState();
   const d = st.dialog;
@@ -326,6 +395,18 @@ function ModalHost() {
       return <ExportDialog key={d.data.datasetId + "|" + d.data.baseName} data={d.data} />;
     case "confirm":
       return <ConfirmDialog key={"confirm"} title={d.title} message={d.message} confirmText={d.confirmText} cancelText={d.cancelText} danger={d.danger} />;
+    case "dangerConfirm":
+      return (
+        <DangerConfirmDialog
+          key={"dangerConfirm"}
+          title={d.title}
+          message={d.message}
+          resourceName={d.resourceName}
+          resourceLabel={d.resourceLabel}
+          confirmText={d.confirmText}
+          cancelText={d.cancelText}
+        />
+      );
     default:
       return null;
   }

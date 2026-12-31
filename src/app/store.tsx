@@ -85,6 +85,16 @@ export type DialogState =
       cancelText?: string;
       danger?: boolean;
       resolve: (ok: boolean) => void;
+    }
+  | {
+      kind: "dangerConfirm";
+      title: string;
+      message: ReactNode;
+      resourceName: string;
+      resourceLabel?: string;
+      confirmText: string;
+      cancelText?: string;
+      resolve: (ok: boolean) => void;
     };
 
 export type ConnCache = {
@@ -302,7 +312,7 @@ class AppStore {
     if (!d) return;
     this.state.dialog = null;
     this.emit();
-    if (d.kind === "confirm") d.resolve(false);
+    if (d.kind === "confirm" || d.kind === "dangerConfirm") d.resolve(false);
   }
   resolveConfirm(ok: boolean): void {
     const d = this.state.dialog;
@@ -310,6 +320,35 @@ class AppStore {
     this.state.dialog = null;
     this.emit();
     d.resolve(ok);
+  }
+  resolveDangerConfirm(ok: boolean): void {
+    const d = this.state.dialog;
+    if (!d || d.kind !== "dangerConfirm") return;
+    this.state.dialog = null;
+    this.emit();
+    d.resolve(ok);
+  }
+  // 通用破坏性操作确认（OPT-08）：调用方传入资源名，用户须输入匹配后才可确认；取消/关闭返回 false
+  confirmDestructive(opts: {
+    title: string;
+    message: ReactNode;
+    resourceName: string;
+    resourceLabel?: string;
+    confirmText?: string;
+    cancelText?: string;
+  }): Promise<boolean> {
+    return new Promise((resolve) => {
+      this.openDialog({
+        kind: "dangerConfirm",
+        title: opts.title,
+        message: opts.message,
+        resourceName: opts.resourceName,
+        resourceLabel: opts.resourceLabel,
+        confirmText: opts.confirmText ?? "确认执行",
+        cancelText: opts.cancelText,
+        resolve,
+      });
+    });
   }
   confirm(opts: { title: string; message: ReactNode; confirmText?: string; cancelText?: string; danger?: boolean }): Promise<boolean> {
     return new Promise((resolve) => {

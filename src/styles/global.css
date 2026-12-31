@@ -688,6 +688,13 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
 .dialog-foot { display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-top: 1px solid var(--line-soft-2); background: var(--surface-soft); border-radius: 0 0 16px 16px; flex: 0 0 auto; flex-wrap: wrap; }
 .foot-spacer { flex: 1 1 auto; }
 .confirm-body { font-size: 13px; line-height: 1.7; }
+.danger-confirm .banner { font-size: 12.5px; }
+.danger-confirm .field-label { line-height: 1.8; }
+.danger-name {
+  background: var(--red-bg); border: 1px solid var(--red-border); color: var(--red);
+  padding: 0 5px; border-radius: 5px; font-family: var(--mono); font-size: 12px;
+  word-break: break-all; user-select: all;
+}
 
 #toasts { position: fixed; right: 16px; bottom: 40px; display: flex; flex-direction: column; gap: 8px; z-index: 200; align-items: flex-end; pointer-events: none; }
 .toast { display: flex; align-items: flex-start; gap: 7px; max-width: 460px; padding: 9px 13px; border-radius: 11px; background: rgba(40, 40, 44, .92); -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px); border: 1px solid rgba(255, 255, 255, .08); color: #fff; font-size: 12.5px; box-shadow: var(--shadow-lg); animation: toastin .16s ease; }
