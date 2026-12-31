@@ -46,9 +46,11 @@ pub async fn topic_create(
     let s_wait = session.clone();
     let topic = req.name.clone();
     let t_wait = topic.clone();
-    tokio::task::spawn_blocking(move || admin::wait_topic_ready(&s_wait, &t_wait, ADMIN_OP_TIMEOUT))
-        .await
-        .map_err(join_err)??;
+    tokio::task::spawn_blocking(move || {
+        admin::wait_topic_ready(&s_wait, &t_wait, ADMIN_OP_TIMEOUT)
+    })
+    .await
+    .map_err(join_err)??;
 
     // 返回 TopicProperties（属性可能需短暂等待 DescribeConfigs 可见，失败时返回元数据基础 + 空配置）
     let s_base = session.clone();

@@ -143,7 +143,10 @@ fn parse_assignment(bytes: &[u8]) -> Option<Vec<GroupAssignment>> {
             parts.push(r.i32()?);
         }
         parts.sort_unstable();
-        out.push(GroupAssignment { topic, partitions: parts });
+        out.push(GroupAssignment {
+            topic,
+            partitions: parts,
+        });
     }
     out.sort_by(|a, b| a.topic.cmp(&b.topic));
     Some(out)
@@ -225,9 +228,12 @@ pub fn list_groups(session: &ClusterSession) -> KmResult<Vec<GroupSummary>> {
             break;
         }
         let r = if started.elapsed() >= GROUPS_REFRESH_DEADLINE {
-            Err(KmError::new(ErrorCode::BrokerUnavailable, "消费组刷新超时（15s），已返回部分结果")
-                .retryable()
-                .hint("请稍后刷新重试"))
+            Err(KmError::new(
+                ErrorCode::BrokerUnavailable,
+                "消费组刷新超时（15s），已返回部分结果",
+            )
+            .retryable()
+            .hint("请稍后刷新重试"))
         } else {
             committed_offsets_for_group(session, &infos[i].0, &index, timeout)
         };

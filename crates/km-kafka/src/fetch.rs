@@ -193,10 +193,7 @@ pub fn fetch_messages(
     }
 
     // 2. 每分区水位
-    let targets: Vec<(String, i32)> = partitions
-        .iter()
-        .map(|p| (topic.to_string(), *p))
-        .collect();
+    let targets: Vec<(String, i32)> = partitions.iter().map(|p| (topic.to_string(), *p)).collect();
     let wms = fetch_watermarks_batch(session.client(), &targets, timeout);
     let mut inputs: Vec<PartitionInput> = Vec::with_capacity(partitions.len());
     for (i, p) in partitions.iter().enumerate() {
@@ -224,8 +221,8 @@ pub fn fetch_messages(
         .set("enable.partition.eof", "true")
         .set("auto.offset.reset", "earliest")
         .set("fetch.wait.max.ms", "100");
-    let consumer: BaseConsumer = BaseConsumer::from_config(&cfg)
-        .map_err(|e| session.map_kafka_err(&e, Stage::Fetch))?;
+    let consumer: BaseConsumer =
+        BaseConsumer::from_config(&cfg).map_err(|e| session.map_kafka_err(&e, Stage::Fetch))?;
 
     // 4. 时间戳起点：offsets_for_times 预查询
     if let FetchStart::FromTimestamp { timestamp_ms } | FetchStart::ToTimestamp { timestamp_ms } =

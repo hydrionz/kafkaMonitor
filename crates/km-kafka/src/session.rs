@@ -27,19 +27,31 @@ impl fmt::Debug for ResolvedSecrets {
         write!(
             f,
             "ResolvedSecrets {{ sasl_password: {}, ssl_key_password: {} }}",
-            self.sasl_password.as_deref().map(|s| !s.is_empty()).unwrap_or(false),
-            self.ssl_key_password.as_deref().map(|s| !s.is_empty()).unwrap_or(false)
+            self.sasl_password
+                .as_deref()
+                .map(|s| !s.is_empty())
+                .unwrap_or(false),
+            self.ssl_key_password
+                .as_deref()
+                .map(|s| !s.is_empty())
+                .unwrap_or(false)
         )
     }
 }
 
 impl ResolvedSecrets {
     pub fn has_sasl_password(&self) -> bool {
-        self.sasl_password.as_deref().map(|s| !s.is_empty()).unwrap_or(false)
+        self.sasl_password
+            .as_deref()
+            .map(|s| !s.is_empty())
+            .unwrap_or(false)
     }
 
     pub fn has_ssl_key_password(&self) -> bool {
-        self.ssl_key_password.as_deref().map(|s| !s.is_empty()).unwrap_or(false)
+        self.ssl_key_password
+            .as_deref()
+            .map(|s| !s.is_empty())
+            .unwrap_or(false)
     }
 
     pub fn known_values(&self) -> Vec<String> {
@@ -117,11 +129,7 @@ impl ClusterSession {
         map_kafka_error(err, &self.known_secrets(), stage)
     }
 
-    pub fn map_code_err(
-        &self,
-        code: rdkafka::error::RDKafkaErrorCode,
-        stage: Stage,
-    ) -> KmError {
+    pub fn map_code_err(&self, code: rdkafka::error::RDKafkaErrorCode, stage: Stage) -> KmError {
         crate::error_map::map_code_error(code, &self.known_secrets(), stage)
     }
 
@@ -135,13 +143,20 @@ impl ClusterSession {
         if let Some(p) = self.producer.get() {
             return Ok(p.clone());
         }
-        let mut cfg =
-            build_client_config(&self.config, &self.secrets, self.timeouts.connect_timeout_ms);
+        let mut cfg = build_client_config(
+            &self.config,
+            &self.secrets,
+            self.timeouts.connect_timeout_ms,
+        );
         cfg.set("acks", "all")
             .set("enable.idempotence", "true")
-            .set("message.timeout.ms", self.timeouts.send_timeout_ms.to_string())
+            .set(
+                "message.timeout.ms",
+                self.timeouts.send_timeout_ms.to_string(),
+            )
             .set("linger.ms", "5");
-        let p = FutureProducer::from_config(&cfg).map_err(|e| self.map_kafka_err(&e, Stage::Produce))?;
+        let p = FutureProducer::from_config(&cfg)
+            .map_err(|e| self.map_kafka_err(&e, Stage::Produce))?;
         let _ = self.producer.set(p.clone());
         Ok(self.producer.get().cloned().unwrap_or(p))
     }

@@ -53,10 +53,7 @@ impl JsonStore {
         file: &str,
         reason: String,
     ) -> LoadOutcome<T> {
-        let backup_name = format!(
-            "{file}.corrupt-{}",
-            format_compact_utc_ms(now_ms())
-        );
+        let backup_name = format!("{file}.corrupt-{}", format_compact_utc_ms(now_ms()));
         let backup_path = self.dir.join(&backup_name);
         let backed_up = fs::rename(path, &backup_path).is_ok();
         let message = if backed_up {
@@ -68,7 +65,9 @@ impl JsonStore {
             value: T::default(),
             notice: Some(StoreNotice {
                 message,
-                hint: Some(format!("原因：{reason}；可在配置目录中核对或从备份手工修复")),
+                hint: Some(format!(
+                    "原因：{reason}；可在配置目录中核对或从备份手工修复"
+                )),
             }),
         }
     }
@@ -117,9 +116,12 @@ impl JsonStore {
     pub fn save<T: Serialize>(&self, file: &str, value: &T) -> KmResult<()> {
         fs::create_dir_all(&self.dir).map_err(|e| write_error(file, &e))?;
         let mut v = serde_json::to_value(value).map_err(|e| {
-            KmError::new(ErrorCode::ConfigWriteFailed, format!("序列化配置失败：{file}"))
-                .hint("请检查配置内容后重试")
-                .raw(e.to_string())
+            KmError::new(
+                ErrorCode::ConfigWriteFailed,
+                format!("序列化配置失败：{file}"),
+            )
+            .hint("请检查配置内容后重试")
+            .raw(e.to_string())
         })?;
         if let Some(obj) = v.as_object_mut() {
             obj.insert(
@@ -128,9 +130,12 @@ impl JsonStore {
             );
         }
         let text = serde_json::to_string_pretty(&v).map_err(|e| {
-            KmError::new(ErrorCode::ConfigWriteFailed, format!("序列化配置失败：{file}"))
-                .hint("请检查配置内容后重试")
-                .raw(e.to_string())
+            KmError::new(
+                ErrorCode::ConfigWriteFailed,
+                format!("序列化配置失败：{file}"),
+            )
+            .hint("请检查配置内容后重试")
+            .raw(e.to_string())
         })?;
         let tmp = self.dir.join(format!("{file}.tmp"));
         let target = self.dir.join(file);

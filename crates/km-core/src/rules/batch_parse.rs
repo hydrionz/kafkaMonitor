@@ -35,7 +35,11 @@ pub fn parse_batch_lines(
     lines: &str,
 ) -> KmResult<Vec<ParsedBatchLine>> {
     if delimiter.chars().count() != 1 {
-        return Err(batch_error("分隔符必须为单个字符".to_string(), "delimiter", None));
+        return Err(batch_error(
+            "分隔符必须为单个字符".to_string(),
+            "delimiter",
+            None,
+        ));
     }
     let mut items: Vec<(u32, &str)> = Vec::new();
     for (i, raw_line) in lines.split('\n').enumerate() {
@@ -85,7 +89,11 @@ pub fn parse_batch_lines(
         let key = match key_format {
             BinaryFormat::String => key_text.as_bytes().to_vec(),
             BinaryFormat::Hex => decode_hex_text(key_text).map_err(|reason| {
-                batch_error(format!("第 {line_no} 行 Key：{reason}"), "key", Some(line_no))
+                batch_error(
+                    format!("第 {line_no} 行 Key：{reason}"),
+                    "key",
+                    Some(line_no),
+                )
             })?,
             BinaryFormat::File => {
                 return Err(batch_error(

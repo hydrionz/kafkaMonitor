@@ -230,14 +230,12 @@ pub fn validate_topic_partition(
     if let Some(p) = partition {
         if !t.partitions().iter().any(|mp| mp.id() == p) {
             let count = t.partitions().len();
-            return Err(
-                KmError::invalid_input(format!(
-                    "分区号 {p} 无效：Topic「{topic}」的分区范围是 0–{}",
-                    count.saturating_sub(1)
-                ))
-                .field("partition")
-                .hint("请选择该 Topic 的有效分区"),
-            );
+            return Err(KmError::invalid_input(format!(
+                "分区号 {p} 无效：Topic「{topic}」的分区范围是 0–{}",
+                count.saturating_sub(1)
+            ))
+            .field("partition")
+            .hint("请选择该 Topic 的有效分区"));
         }
     }
     Ok(())
@@ -338,7 +336,10 @@ pub fn admin_timeout() -> Duration {
 }
 
 /// 组装 TopicProperties（调用方已取得 base 并完成 describe_configs）。
-pub fn assemble_topic_properties(base: TopicBase, configs: Vec<TopicConfigItem>) -> TopicProperties {
+pub fn assemble_topic_properties(
+    base: TopicBase,
+    configs: Vec<TopicConfigItem>,
+) -> TopicProperties {
     TopicProperties {
         name: base.name,
         internal: base.internal,

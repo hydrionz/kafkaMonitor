@@ -16,7 +16,12 @@ use tauri::AppHandle;
 use crate::state::AppState;
 
 /// 统一记录运行期结果：连接类错误 → failed 事件；成功后从 failed 恢复 connected。
-pub(crate) fn observe<T>(app: &AppHandle, state: &AppState, connection_id: &str, res: &KmResult<T>) {
+pub(crate) fn observe<T>(
+    app: &AppHandle,
+    state: &AppState,
+    connection_id: &str,
+    res: &KmResult<T>,
+) {
     match res {
         Ok(_) => state.note_ok(app, connection_id),
         Err(e) => state.note_err(app, connection_id, e),
@@ -39,7 +44,10 @@ pub(crate) fn provided_secrets(input: Option<&SecretInput>) -> ResolvedSecrets {
     }
 }
 
-pub(crate) fn stored_secrets(secrets_available: bool, connection_id: Option<&str>) -> ResolvedSecrets {
+pub(crate) fn stored_secrets(
+    secrets_available: bool,
+    connection_id: Option<&str>,
+) -> ResolvedSecrets {
     let Some(id) = connection_id.filter(|id| !id.is_empty()) else {
         return ResolvedSecrets::default();
     };

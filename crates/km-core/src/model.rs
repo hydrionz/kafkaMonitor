@@ -583,7 +583,9 @@ pub struct GroupDetail {
 pub enum FetchStart {
     Oldest,
     Newest,
-    FromOffset { offset: String },
+    FromOffset {
+        offset: String,
+    },
     FromTimestamp {
         #[serde(rename = "timestampMs")]
         timestamp_ms: i64,

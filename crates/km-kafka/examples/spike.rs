@@ -58,9 +58,9 @@ async fn main() {
     let group = args.next().unwrap_or_else(|| "km-w0-spike-group".into());
 
     match run(&bootstrap, &topic, &group).await {
-        Ok(()) => println!(
-            "[DONE] 全部检查通过 (bootstrap={bootstrap}, topic={topic}, group={group})"
-        ),
+        Ok(()) => {
+            println!("[DONE] 全部检查通过 (bootstrap={bootstrap}, topic={topic}, group={group})")
+        }
         Err(e) => {
             println!("[FAIL] {e}");
             std::process::exit(1);
@@ -128,12 +128,10 @@ async fn run(bootstrap: &str, topic: &str, group: &str) -> Res {
                 .partition(p)
                 .key(key.as_str())
                 .payload(payload.as_str())
-                .headers(
-                    OwnedHeaders::new().insert(Header {
-                        key: "x-w0",
-                        value: Some("spike"),
-                    }),
-                );
+                .headers(OwnedHeaders::new().insert(Header {
+                    key: "x-w0",
+                    value: Some("spike"),
+                }));
             match producer.send(record, Duration::from_secs(10)).await {
                 Ok(d) => {
                     if d.partition != p {
@@ -157,11 +155,10 @@ async fn run(bootstrap: &str, topic: &str, group: &str) -> Res {
         }
     }
     let t1 = now_ms();
-    let expected_offsets: Vec<i64> = (0..PARTITIONS)
-        .map(|p| wm_before[p as usize].1)
-        .collect();
+    let expected_offsets: Vec<i64> = (0..PARTITIONS).map(|p| wm_before[p as usize].1).collect();
     for p in 0..PARTITIONS as usize {
-        let want: Vec<i64> = (expected_offsets[p]..expected_offsets[p] + MSGS_PER_PARTITION).collect();
+        let want: Vec<i64> =
+            (expected_offsets[p]..expected_offsets[p] + MSGS_PER_PARTITION).collect();
         if delivered[p] != want {
             return Err(format!(
                 "produce: p{p} 投递 offsets {:?}，期望 {:?}",
@@ -200,14 +197,17 @@ async fn run(bootstrap: &str, topic: &str, group: &str) -> Res {
     }
     pass(
         "watermarks",
-        format!("fetch_watermarks -> {}（与本次投递 offset 一致）", wm_detail.join("; ")),
+        format!(
+            "fetch_watermarks -> {}（与本次投递 offset 一致）",
+            wm_detail.join("; ")
+        ),
     );
 
     // 5. offsets_for_times（用本次各分区首条消息的真实时间戳查询 → 应定位回该首条 offset）
     let mut ts_tpl = TopicPartitionList::new();
     for p in 0..PARTITIONS {
-        let ts = first_ts[p as usize]
-            .ok_or_else(|| format!("produce: p{p} 首条消息未携带时间戳"))?;
+        let ts =
+            first_ts[p as usize].ok_or_else(|| format!("produce: p{p} 首条消息未携带时间戳"))?;
         ts_tpl
             .add_partition_offset(topic, p, Offset::Offset(ts))
             .map_err(|e| format!("offsets_for_times tpl(p{p}): {e}"))?;
@@ -243,11 +243,9 @@ async fn run(bootstrap: &str, topic: &str, group: &str) -> Res {
     );
 
     // 6. BaseConsumer assign + seek
-    let assign_consumer: BaseConsumer = BaseConsumer::from_config(&consumer_cfg(
-        bootstrap,
-        &format!("{group}-assign"),
-    ))
-    .map_err(|e| format!("assign consumer: {e}"))?;
+    let assign_consumer: BaseConsumer =
+        BaseConsumer::from_config(&consumer_cfg(bootstrap, &format!("{group}-assign")))
+            .map_err(|e| format!("assign consumer: {e}"))?;
     let mut assign_tpl = TopicPartitionList::new();
     assign_tpl
         .add_partition_offset(topic, 0, Offset::Beginning)

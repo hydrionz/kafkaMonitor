@@ -54,7 +54,15 @@ fn mk_notice(code: &str, message: impl Into<String>) -> Notice {
     }
 }
 
-fn window(partition: i32, log_start: i64, log_end: i64, lower: i64, upper: i64, count: u32, tail: bool) -> WindowPlan {
+fn window(
+    partition: i32,
+    log_start: i64,
+    log_end: i64,
+    lower: i64,
+    upper: i64,
+    count: u32,
+    tail: bool,
+) -> WindowPlan {
     let skip = lower >= upper;
     WindowPlan {
         partition,
@@ -92,17 +100,15 @@ pub fn plan_fetch(
         let total = inputs.len() as u64 * max_per_partition as u64;
         if total > MAX_TOPIC_FETCH_TOTAL {
             let n = inputs.len().max(1);
-            return Err(
-                KmError::new(
-                    ErrorCode::TooManyMessagesRequested,
-                    format!("分区数 × 条数 = {total}，超过 10,000 上限"),
-                )
-                .field("maxPerPartition")
-                .hint(format!(
-                    "请调小条数（当前分区数 {n}，每分区最多 {} 条）",
-                    MAX_TOPIC_FETCH_TOTAL / n as u64
-                )),
-            );
+            return Err(KmError::new(
+                ErrorCode::TooManyMessagesRequested,
+                format!("分区数 × 条数 = {total}，超过 10,000 上限"),
+            )
+            .field("maxPerPartition")
+            .hint(format!(
+                "请调小条数（当前分区数 {n}，每分区最多 {} 条）",
+                MAX_TOPIC_FETCH_TOTAL / n as u64
+            )));
         }
     }
 
@@ -142,9 +148,9 @@ pub fn plan_fetch(
                 }
             }
             FetchStart::FromOffset { offset } => {
-                let off: i64 = offset.parse().map_err(|_| {
-                    KmError::invalid_input("Offset 必须为非负整数").field("offset")
-                })?;
+                let off: i64 = offset
+                    .parse()
+                    .map_err(|_| KmError::invalid_input("Offset 必须为非负整数").field("offset"))?;
                 if le == ls {
                     notices.push(mk_notice(
                         "EMPTY_PARTITION",
@@ -213,7 +219,12 @@ pub fn plan_fetch(
 }
 
 /// 排序键（BR-M03）：分区级按 offset；主题级按 (timestampMs, partition, offset)。
-pub fn sort_key(single_partition: bool, partition: i32, offset: i64, timestamp_ms: i64) -> (i64, i32, i64) {
+pub fn sort_key(
+    single_partition: bool,
+    partition: i32,
+    offset: i64,
+    timestamp_ms: i64,
+) -> (i64, i32, i64) {
     if single_partition {
         (offset, 0, 0)
     } else {

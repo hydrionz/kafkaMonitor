@@ -43,9 +43,6 @@ pub fn ui_state_get(app: AppHandle, state: State<'_, AppState>) -> UiState {
 }
 
 #[tauri::command]
-pub fn ui_state_save(
-    app_state: State<'_, AppState>,
-    state: UiState,
-) -> KmResult<()> {
+pub fn ui_state_save(app_state: State<'_, AppState>, state: UiState) -> KmResult<()> {
     app_state.store.save_ui_state(&state)
 }

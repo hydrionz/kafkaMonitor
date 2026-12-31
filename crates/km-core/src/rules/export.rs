@@ -41,7 +41,10 @@ fn timestamp_type_code(t: TimestampType) -> u8 {
 }
 
 fn io_overflow(what: &str) -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, format!("{what} 长度超出导出上限"))
+    io::Error::new(
+        io::ErrorKind::InvalidData,
+        format!("{what} 长度超出导出上限"),
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -161,9 +164,7 @@ fn record_json(rec: &StoredRecord) -> RecordJson {
 }
 
 fn csv_escape(field: &str) -> String {
-    let needs_quote = field
-        .chars()
-        .any(|c| matches!(c, '"' | ',' | '\r' | '\n'));
+    let needs_quote = field.chars().any(|c| matches!(c, '"' | ',' | '\r' | '\n'));
     if !needs_quote {
         return field.to_string();
     }

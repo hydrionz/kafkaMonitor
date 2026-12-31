@@ -137,12 +137,20 @@ pub fn connection_save(
         state.secrets_available,
         existing.as_ref().map(|c| c.id.as_str()),
     );
-    validate_connection_draft(&draft, provided.has_sasl_password() || stored.has_sasl_password())?;
+    validate_connection_draft(
+        &draft,
+        provided.has_sasl_password() || stored.has_sasl_password(),
+    )?;
     check_tls_files(&draft)?;
     let normalized = normalize_draft(&draft);
     let now = iso_now();
     let detail = match existing {
-        Some(cur) => detail_from_draft(cur.id.clone(), normalized, cur.created_at.clone(), now.clone()),
+        Some(cur) => detail_from_draft(
+            cur.id.clone(),
+            normalized,
+            cur.created_at.clone(),
+            now.clone(),
+        ),
         None => {
             let id = uuid::Uuid::new_v4().to_string();
             detail_from_draft(id, normalized, now.clone(), now.clone())
@@ -176,11 +184,7 @@ pub fn connection_save(
 }
 
 #[tauri::command]
-pub fn connection_delete(
-    app: AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-) -> KmResult<()> {
+pub fn connection_delete(app: AppHandle, state: State<'_, AppState>, id: String) -> KmResult<()> {
     let mut list = state.store.load_connections().value;
     let before = list.len();
     list.retain(|c| c.id != id);
@@ -206,8 +210,8 @@ pub async fn connection_test(
     let provided = provided_secrets(secrets.as_ref());
     let stored = stored_secrets(state.secrets_available, draft.id.as_deref());
     let merged = merge_secrets(provided, stored);
-    let validation =
-        validate_connection_draft(&draft, merged.has_sasl_password()).and_then(|_| check_tls_files(&draft));
+    let validation = validate_connection_draft(&draft, merged.has_sasl_password())
+        .and_then(|_| check_tls_files(&draft));
     if let Err(mut err) = validation {
         if err.hint.is_none() {
             err.hint = Some("请修正表单后再测试".to_string());
@@ -274,8 +278,8 @@ pub async fn cluster_connect(
     let stored = stored_secrets(state.secrets_available, Some(&conn.id));
     let merged = merge_secrets(provided, stored);
     let draft = draft_from_detail(&conn);
-    let validation =
-        validate_connection_draft(&draft, merged.has_sasl_password()).and_then(|_| check_tls_files(&draft));
+    let validation = validate_connection_draft(&draft, merged.has_sasl_password())
+        .and_then(|_| check_tls_files(&draft));
     if let Err(mut err) = validation {
         if err.hint.is_none() {
             err.hint = Some("请编辑连接配置后重试".to_string());
@@ -292,11 +296,14 @@ pub async fn cluster_connect(
     state.sessions.remove(&id);
     let conn_c = conn.clone();
     let merged_c = merged.clone();
-    let result = tokio::task::spawn_blocking(move || -> KmResult<(Arc<ClusterSession>, u32, Option<String>)> {
-        let session = ClusterSession::new(conn_c, merged_c, timeouts)?;
-        let (brokers, cluster_id) = session.probe(Duration::from_millis(timeouts.connect_timeout_ms))?;
-        Ok((Arc::new(session), brokers, cluster_id))
-    })
+    let result = tokio::task::spawn_blocking(
+        move || -> KmResult<(Arc<ClusterSession>, u32, Option<String>)> {
+            let session = ClusterSession::new(conn_c, merged_c, timeouts)?;
+            let (brokers, cluster_id) =
+                session.probe(Duration::from_millis(timeouts.connect_timeout_ms))?;
+            Ok((Arc::new(session), brokers, cluster_id))
+        },
+    )
     .await;
     let outcome = match result {
         Ok(r) => r,

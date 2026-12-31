@@ -29,9 +29,10 @@ pub async fn group_detail(
     group_id: String,
 ) -> KmResult<GroupDetail> {
     let session = state.session(&connection_id)?;
-    let res = tokio::task::spawn_blocking(move || km_kafka::groups::group_detail(&session, &group_id))
-        .await
-        .map_err(join_err)?;
+    let res =
+        tokio::task::spawn_blocking(move || km_kafka::groups::group_detail(&session, &group_id))
+            .await
+            .map_err(join_err)?;
     observe(&app, &state, &connection_id, &res);
     res
 }

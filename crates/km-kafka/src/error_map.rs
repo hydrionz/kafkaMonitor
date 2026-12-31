@@ -51,7 +51,12 @@ fn mk(code: ErrorCode, message: &str, hint: &str, retryable: bool, raw: &str) ->
     e
 }
 
-fn classify(display: &str, code: Option<RDKafkaErrorCode>, stage: Stage, secrets: &[String]) -> KmError {
+fn classify(
+    display: &str,
+    code: Option<RDKafkaErrorCode>,
+    stage: Stage,
+    secrets: &[String],
+) -> KmError {
     let raw = redact(display, secrets);
     let text = display.to_lowercase();
 

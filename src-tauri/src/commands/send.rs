@@ -6,7 +6,9 @@ use km_core::model::{
     BatchFailure, BatchSendRequest, BatchSendResult, BinaryFormat, BinaryInput, JobPhase, JobRef,
     LoadedFile, SendFileField, SendFileLoadRequest, SendResult, SingleSendRequest,
 };
-use km_core::rules::validate::{validate_batch_request, validate_job_id, validate_single_send_request};
+use km_core::rules::validate::{
+    validate_batch_request, validate_job_id, validate_single_send_request,
+};
 use km_kafka::admin;
 use km_kafka::produce::{BatchLineInput, PreparedHeader, PreparedRecord};
 use tauri::{AppHandle, State};
@@ -39,12 +41,11 @@ pub async fn message_send(
     for (i, h) in req.headers.iter().enumerate() {
         let label = format!("Header #{}", i + 1);
         if h.key.trim().is_empty() {
-            return Err(KmError::new(
-                ErrorCode::FormatError,
-                format!("{label}：Key 不能为空"),
-            )
-            .field(format!("header{i}"))
-            .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息"));
+            return Err(
+                KmError::new(ErrorCode::FormatError, format!("{label}：Key 不能为空"))
+                    .field(format!("header{i}"))
+                    .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息"),
+            );
         }
         let field = format!("header{i}");
         let v = km_codec::parse::parse_binary_input(&h.value, &field, &format!("{label} 值"))?;
@@ -144,14 +145,9 @@ pub async fn message_send_batch(
     let progress = move |done: u64, total: u64| {
         events::emit_job_progress(&app_cb, &job_cb, JobPhase::Send, done, total);
     };
-    let outcomes = km_kafka::produce::send_batch_lines(
-        &session,
-        &req.topic,
-        req.partition,
-        &inputs,
-        progress,
-    )
-    .await;
+    let outcomes =
+        km_kafka::produce::send_batch_lines(&session, &req.topic, req.partition, &inputs, progress)
+            .await;
 
     let mut failed: Vec<BatchFailedLine> = Vec::new();
     for (i, o) in outcomes.into_iter().enumerate() {
@@ -236,7 +232,9 @@ pub async fn batch_retry(
             });
         }
     }
-    state.jobs.update_batch_failed(&req.job_id, remaining.clone());
+    state
+        .jobs
+        .update_batch_failed(&req.job_id, remaining.clone());
     if let Some(first) = remaining.iter().find(|f| is_connection_class(&f.error)) {
         state.note_err(&app, &snap.connection_id, &first.error);
     } else if remaining.len() < snap.failed.len() {
@@ -341,12 +339,10 @@ pub async fn send_file_load(
                 .raw(e.to_string()),
         })?;
         if !meta.is_file() {
-            return Err(
-                KmError::invalid_input("请选择普通文件（不支持目录等）")
-                    .field("path")
-                    .hint("请选择一个本地文件")
-                    .raw(path_for_task.clone()),
-            );
+            return Err(KmError::invalid_input("请选择普通文件（不支持目录等）")
+                .field("path")
+                .hint("请选择一个本地文件")
+                .raw(path_for_task.clone()));
         }
         if meta.len() > SEND_FILE_MAX_BYTES {
             return Err(file_too_large_err(&path_for_task, meta.len()));

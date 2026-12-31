@@ -74,9 +74,7 @@ enum XmlNode {
     Text(String),
 }
 
-fn attrs_of(
-    e: &quick_xml::events::BytesStart<'_>,
-) -> Option<Vec<(String, String)>> {
+fn attrs_of(e: &quick_xml::events::BytesStart<'_>) -> Option<Vec<(String, String)>> {
     let mut out = Vec::new();
     for attr in e.attributes().with_checks(false) {
         let attr = attr.ok()?;
@@ -95,7 +93,9 @@ fn push_node(stack: &mut [XmlNode], root: &mut Option<XmlNode>, node: XmlNode) -
         Some(parent) => {
             if let Some(XmlNode::Element { children, .. }) = Some(parent) {
                 // 合并相邻文本节点（实体引用会拆分文本）
-                if let (Some(XmlNode::Text(prev)), XmlNode::Text(next)) = (children.last_mut(), &node) {
+                if let (Some(XmlNode::Text(prev)), XmlNode::Text(next)) =
+                    (children.last_mut(), &node)
+                {
                     prev.push_str(next);
                     return Some(());
                 }
@@ -290,14 +290,11 @@ pub fn render_field(bytes: Option<&[u8]>, format: RenderFormat, limit_bytes: u64
         .as_deref()
         .map(|t| serde_json::from_str::<serde_json::Value>(t).is_ok())
         .unwrap_or(false);
-    let xml_parsed = text
-        .as_deref()
-        .and_then(parse_xml_tree)
-        .map(|root| {
-            let mut out = String::new();
-            render_xml_node(&root, 0, &mut out);
-            out
-        });
+    let xml_parsed = text.as_deref().and_then(parse_xml_tree).map(|root| {
+        let mut out = String::new();
+        render_xml_node(&root, 0, &mut out);
+        out
+    });
     let capabilities = Capabilities {
         json: json_ok,
         xml: xml_parsed.is_some(),

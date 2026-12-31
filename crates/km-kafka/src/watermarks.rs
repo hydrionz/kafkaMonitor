@@ -18,7 +18,8 @@ pub fn fetch_watermarks_batch(
     if targets.is_empty() {
         return Vec::new();
     }
-    let results: Vec<Mutex<Option<WmResult>>> = (0..targets.len()).map(|_| Mutex::new(None)).collect();
+    let results: Vec<Mutex<Option<WmResult>>> =
+        (0..targets.len()).map(|_| Mutex::new(None)).collect();
     let next = AtomicUsize::new(0);
     let workers = CONCURRENCY_CAP.min(targets.len()).max(1);
     let run = || loop {

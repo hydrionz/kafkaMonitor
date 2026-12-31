@@ -45,11 +45,9 @@ pub fn is_uuid_v4(s: &str) -> bool {
 /// `job_id` 必填且为 UUID v4（02 v1.2 裁决）。
 pub fn validate_job_id(job_id: &str) -> KmResult<()> {
     if job_id.trim().is_empty() {
-        return Err(
-            KmError::invalid_input("缺少 job_id（需为 UUID v4 字符串）")
-                .field("job_id")
-                .hint("由前端生成 UUID v4 作为 job_id 后重试"),
-        );
+        return Err(KmError::invalid_input("缺少 job_id（需为 UUID v4 字符串）")
+            .field("job_id")
+            .hint("由前端生成 UUID v4 作为 job_id 后重试"));
     }
     if !is_uuid_v4(job_id) {
         return Err(
@@ -67,7 +65,11 @@ pub fn validate_bootstrap_servers(raw: &str) -> Result<(), String> {
     if s.is_empty() {
         return Err("请输入 Bootstrap Servers（host:port，多个用逗号分隔）".to_string());
     }
-    let parts: Vec<&str> = s.split(',').map(|p| p.trim()).filter(|p| !p.is_empty()).collect();
+    let parts: Vec<&str> = s
+        .split(',')
+        .map(|p| p.trim())
+        .filter(|p| !p.is_empty())
+        .collect();
     if parts.is_empty() {
         return Err("请输入 Bootstrap Servers（host:port，多个用逗号分隔）".to_string());
     }
@@ -112,9 +114,17 @@ fn parse_host_port(part: &str) -> Option<(String, u32)> {
         return None;
     }
     let bytes = host.as_bytes();
-    let ok_host = bytes.iter().all(|b| b.is_ascii_alphanumeric() || *b == b'.' || *b == b'-')
-        && bytes.first().map(|b| b.is_ascii_alphanumeric()).unwrap_or(false)
-        && bytes.last().map(|b| b.is_ascii_alphanumeric()).unwrap_or(false);
+    let ok_host = bytes
+        .iter()
+        .all(|b| b.is_ascii_alphanumeric() || *b == b'.' || *b == b'-')
+        && bytes
+            .first()
+            .map(|b| b.is_ascii_alphanumeric())
+            .unwrap_or(false)
+        && bytes
+            .last()
+            .map(|b| b.is_ascii_alphanumeric())
+            .unwrap_or(false);
     if !ok_host {
         return None;
     }
@@ -123,16 +133,11 @@ fn parse_host_port(part: &str) -> Option<(String, u32)> {
 }
 
 /// 连接表单结构校验（BR-C01~C04）；has_sasl_password = 本次输入非空或凭据库已保存。
-pub fn validate_connection_draft(
-    draft: &ConnectionDraft,
-    has_sasl_password: bool,
-) -> KmResult<()> {
+pub fn validate_connection_draft(draft: &ConnectionDraft, has_sasl_password: bool) -> KmResult<()> {
     if draft.name.trim().is_empty() {
-        return Err(
-            KmError::invalid_input("请输入连接名称")
-                .field("name")
-                .hint("请修正表单后重试"),
-        );
+        return Err(KmError::invalid_input("请输入连接名称")
+            .field("name")
+            .hint("请修正表单后重试"));
     }
     if let Err(msg) = validate_bootstrap_servers(&draft.bootstrap_servers) {
         return Err(KmError::invalid_input(msg)
@@ -217,7 +222,11 @@ pub fn normalize_draft(draft: &ConnectionDraft) -> ConnectionDraft {
     out.tls = if is_tls {
         Some(match &draft.tls {
             Some(t) => TlsConfig {
-                ca_path: t.ca_path.as_ref().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+                ca_path: t
+                    .ca_path
+                    .as_ref()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty()),
                 client_cert_path: t
                     .client_cert_path
                     .as_ref()
@@ -240,7 +249,11 @@ pub fn normalize_draft(draft: &ConnectionDraft) -> ConnectionDraft {
         .as_ref()
         .filter(|m| !m.is_empty())
         .cloned();
-    out.note = draft.note.as_ref().map(|n| n.trim().to_string()).filter(|n| !n.is_empty());
+    out.note = draft
+        .note
+        .as_ref()
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty());
     out.schema_registry_id = draft.schema_registry_id.clone().filter(|s| !s.is_empty());
     out
 }
@@ -248,19 +261,18 @@ pub fn normalize_draft(draft: &ConnectionDraft) -> ConnectionDraft {
 /// Topic 名称校验（BR-T01）。
 pub fn validate_topic_name(name: &str) -> KmResult<()> {
     if name.is_empty() {
-        return Err(
-            KmError::new(ErrorCode::InvalidTopic, "Topic 名称不能为空")
-                .field("name")
-                .hint("请输入符合 Kafka 规则的名称（仅 a-zA-Z0-9._-，长度 1–249）"),
-        );
+        return Err(KmError::new(ErrorCode::InvalidTopic, "Topic 名称不能为空")
+            .field("name")
+            .hint("请输入符合 Kafka 规则的名称（仅 a-zA-Z0-9._-，长度 1–249）"));
     }
     let len = name.chars().count();
     if len > 249 {
-        return Err(
-            KmError::new(ErrorCode::InvalidTopic, format!("Topic 名称过长（{len} > 249）"))
-                .field("name")
-                .hint("请缩短名称"),
-        );
+        return Err(KmError::new(
+            ErrorCode::InvalidTopic,
+            format!("Topic 名称过长（{len} > 249）"),
+        )
+        .field("name")
+        .hint("请缩短名称"));
     }
     if name == "." || name == ".." {
         return Err(
@@ -273,11 +285,12 @@ pub fn validate_topic_name(name: &str) -> KmResult<()> {
         .chars()
         .all(|c| c.is_ascii_alphanumeric() || c == '.' || c == '_' || c == '-')
     {
-        return Err(
-            KmError::new(ErrorCode::InvalidTopic, "Topic 名称含非法字符：仅允许 a-zA-Z0-9._-")
-                .field("name")
-                .hint("请移除非法字符后重试"),
-        );
+        return Err(KmError::new(
+            ErrorCode::InvalidTopic,
+            "Topic 名称含非法字符：仅允许 a-zA-Z0-9._-",
+        )
+        .field("name")
+        .hint("请移除非法字符后重试"));
     }
     Ok(())
 }
@@ -293,33 +306,30 @@ pub fn validate_create_topic(req: &CreateTopicRequest, broker_count: Option<u32>
         );
     }
     if req.replication_factor < 1 {
-        return Err(
-            KmError::new(ErrorCode::InvalidReplicationFactor, "副本数必须为 ≥1 的整数")
-                .field("replicationFactor")
-                .hint("请输入 1 或更大的整数"),
-        );
+        return Err(KmError::new(
+            ErrorCode::InvalidReplicationFactor,
+            "副本数必须为 ≥1 的整数",
+        )
+        .field("replicationFactor")
+        .hint("请输入 1 或更大的整数"));
     }
     if let Some(brokers) = broker_count {
         if req.replication_factor as u32 > brokers {
-            return Err(
-                KmError::new(
-                    ErrorCode::InvalidReplicationFactor,
-                    format!(
-                        "副本数 {} 超出范围：可用 Broker 数为 {brokers}",
-                        req.replication_factor
-                    ),
-                )
-                .field("replicationFactor")
-                .hint(format!("请将副本数调整为 1–{brokers}")),
-            );
+            return Err(KmError::new(
+                ErrorCode::InvalidReplicationFactor,
+                format!(
+                    "副本数 {} 超出范围：可用 Broker 数为 {brokers}",
+                    req.replication_factor
+                ),
+            )
+            .field("replicationFactor")
+            .hint(format!("请将副本数调整为 1–{brokers}")));
         }
     }
     if req.configs.iter().any(|c| c.key.trim().is_empty()) {
-        return Err(
-            KmError::invalid_input("配置项 Key 不能为空")
-                .field("configs")
-                .hint("请填写配置项 key（如 retention.ms）或删除空行"),
-        );
+        return Err(KmError::invalid_input("配置项 Key 不能为空")
+            .field("configs")
+            .hint("请填写配置项 key（如 retention.ms）或删除空行"));
     }
     Ok(())
 }
@@ -334,22 +344,20 @@ pub fn validate_fetch_request(req: &FetchRequest) -> KmResult<()> {
         return Err(KmError::invalid_input("缺少 topic").field("topic"));
     }
     if req.max_per_partition < MIN_FETCH_COUNT || req.max_per_partition > MAX_FETCH_COUNT {
-        return Err(
-            KmError::invalid_input(format!(
-                "拉取条数必须为 {MIN_FETCH_COUNT}–{MAX_FETCH_COUNT} 的整数"
-            ))
-            .field("maxPerPartition"),
-        );
+        return Err(KmError::invalid_input(format!(
+            "拉取条数必须为 {MIN_FETCH_COUNT}–{MAX_FETCH_COUNT} 的整数"
+        ))
+        .field("maxPerPartition"));
     }
     match &req.start {
         FetchStart::Oldest | FetchStart::Newest => Ok(()),
         FetchStart::FromOffset { offset } => {
             if req.partition.is_none() {
-                return Err(
-                    KmError::invalid_input("From Offset 仅在分区级可用")
-                        .field("partition")
-                        .hint("请在具体分区节点下使用 From Offset，或改用 Oldest / Newest / 时间范围"),
-                );
+                return Err(KmError::invalid_input("From Offset 仅在分区级可用")
+                    .field("partition")
+                    .hint(
+                        "请在具体分区节点下使用 From Offset，或改用 Oldest / Newest / 时间范围",
+                    ));
             }
             parse_offset_str(offset)
                 .map(|_| ())
@@ -357,9 +365,7 @@ pub fn validate_fetch_request(req: &FetchRequest) -> KmResult<()> {
         }
         FetchStart::FromTimestamp { timestamp_ms } | FetchStart::ToTimestamp { timestamp_ms } => {
             if *timestamp_ms < 0 {
-                return Err(
-                    KmError::invalid_input("时间戳无效（不能为负数）").field("timestamp")
-                );
+                return Err(KmError::invalid_input("时间戳无效（不能为负数）").field("timestamp"));
             }
             Ok(())
         }
@@ -376,35 +382,33 @@ pub fn parse_offset_str(s: &str) -> Option<i64> {
 /// 设置校验（02 §6.1 / mock 约定范围）。
 pub fn validate_settings(s: &Settings) -> KmResult<()> {
     if s.default_fetch_count < MIN_FETCH_COUNT || s.default_fetch_count > MAX_FETCH_COUNT {
-        return Err(
-            KmError::invalid_input("默认拉取条数必须为 1–1000 的整数")
-                .field("defaultFetchCount")
-                .hint("请修正后重试"),
-        );
+        return Err(KmError::invalid_input("默认拉取条数必须为 1–1000 的整数")
+            .field("defaultFetchCount")
+            .hint("请修正后重试"));
     }
     if s.detail_render_limit_bytes < 1024 * 1024
         || s.detail_render_limit_bytes > DETAIL_RENDER_LIMIT_MAX
     {
-        return Err(
-            KmError::invalid_input("单条详情显示上限须在 1–16 MiB 之间")
-                .field("detailRenderLimitBytes")
-                .hint("请修正后重试"),
-        );
+        return Err(KmError::invalid_input("单条详情显示上限须在 1–16 MiB 之间")
+            .field("detailRenderLimitBytes")
+            .hint("请修正后重试"));
     }
     if s.timestamp_format.trim().is_empty() || s.timestamp_format.chars().count() > 100 {
-        return Err(
-            KmError::invalid_input("时间戳格式无效").field("timestampFormat").hint("请选择预设格式"),
-        );
+        return Err(KmError::invalid_input("时间戳格式无效")
+            .field("timestampFormat")
+            .hint("请选择预设格式"));
     }
-    if s.connect_timeout_ms < MIN_CONNECT_TIMEOUT_MS || s.connect_timeout_ms > MAX_CONNECT_TIMEOUT_MS {
-        return Err(
-            KmError::invalid_input("连接超时须在 1–60 秒之间").field("connectTimeoutMs").hint("请修正后重试"),
-        );
+    if s.connect_timeout_ms < MIN_CONNECT_TIMEOUT_MS
+        || s.connect_timeout_ms > MAX_CONNECT_TIMEOUT_MS
+    {
+        return Err(KmError::invalid_input("连接超时须在 1–60 秒之间")
+            .field("connectTimeoutMs")
+            .hint("请修正后重试"));
     }
     if s.send_timeout_ms < MIN_SEND_TIMEOUT_MS || s.send_timeout_ms > MAX_SEND_TIMEOUT_MS {
-        return Err(
-            KmError::invalid_input("发送超时须在 1–120 秒之间").field("sendTimeoutMs").hint("请修正后重试"),
-        );
+        return Err(KmError::invalid_input("发送超时须在 1–120 秒之间")
+            .field("sendTimeoutMs")
+            .hint("请修正后重试"));
     }
     Ok(())
 }
@@ -451,18 +455,14 @@ pub fn validate_batch_request(req: &BatchSendRequest) -> KmResult<()> {
         return Err(KmError::invalid_input("缺少 topic").field("topic"));
     }
     if req.key_format == crate::model::BinaryFormat::File {
-        return Err(
-            KmError::invalid_input("批量模式不支持文件来源")
-                .field("keyFormat")
-                .hint("请使用 String 或 Hex 格式"),
-        );
+        return Err(KmError::invalid_input("批量模式不支持文件来源")
+            .field("keyFormat")
+            .hint("请使用 String 或 Hex 格式"));
     }
     if req.value_format == crate::model::BinaryFormat::File {
-        return Err(
-            KmError::invalid_input("批量模式不支持文件来源")
-                .field("valueFormat")
-                .hint("请使用 String 或 Hex 格式"),
-        );
+        return Err(KmError::invalid_input("批量模式不支持文件来源")
+            .field("valueFormat")
+            .hint("请使用 String 或 Hex 格式"));
     }
     Ok(())
 }

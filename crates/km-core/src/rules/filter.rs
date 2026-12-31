@@ -38,11 +38,12 @@ impl CompiledFilter {
             FilterMode::Regex => match Regex::new(query) {
                 Ok(re) => Matcher::Regex(re),
                 Err(e) => {
-                    return Err(
-                        KmError::new(ErrorCode::InvalidRegex, format!("正则表达式非法：{e}"))
-                            .field("query")
-                            .hint("请修正表达式；采用 Rust regex 语法（线性时间，不支持环视与反向引用）"),
-                    );
+                    return Err(KmError::new(
+                        ErrorCode::InvalidRegex,
+                        format!("正则表达式非法：{e}"),
+                    )
+                    .field("query")
+                    .hint("请修正表达式；采用 Rust regex 语法（线性时间，不支持环视与反向引用）"));
                 }
             },
         };
@@ -71,10 +72,16 @@ impl CompiledFilter {
         for field in &self.fields {
             let hit = match field {
                 FilterField::Offset => self.test(&rec.offset),
-                FilterField::Key => rec.key_auto.as_deref().map(|t| self.test(t)).unwrap_or(false),
-                FilterField::Value => {
-                    rec.value_auto.as_deref().map(|t| self.test(t)).unwrap_or(false)
-                }
+                FilterField::Key => rec
+                    .key_auto
+                    .as_deref()
+                    .map(|t| self.test(t))
+                    .unwrap_or(false),
+                FilterField::Value => rec
+                    .value_auto
+                    .as_deref()
+                    .map(|t| self.test(t))
+                    .unwrap_or(false),
                 FilterField::HeaderKey => rec.header_keys.iter().any(|k| self.test(k)),
                 FilterField::HeaderValue => rec
                     .header_values

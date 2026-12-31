@@ -70,7 +70,10 @@ pub fn sort_indices(
         let ra = &records[unique[a] as usize];
         let rb = &records[unique[b] as usize];
         let primary = cmp_keys(&keys[a], &keys[b]);
-        let fallback = ra.partition.cmp(&rb.partition).then_with(|| ra.offset.cmp(&rb.offset));
+        let fallback = ra
+            .partition
+            .cmp(&rb.partition)
+            .then_with(|| ra.offset.cmp(&rb.offset));
         let ord = primary.then(fallback);
         if desc {
             ord.reverse()

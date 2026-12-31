@@ -39,9 +39,7 @@ fn field_bytes(ds: &Dataset, index: usize, field: &FieldRef) -> KmResult<Option<
         FieldRef::Value => Ok(rec.value.clone()),
         FieldRef::Header { index: hi } => match rec.header(*hi) {
             Some(v) => Ok(v.map(|b| b.to_vec())),
-            None => Err(
-                KmError::invalid_input(format!("Header 索引 {hi} 无效")).field("field")
-            ),
+            None => Err(KmError::invalid_input(format!("Header 索引 {hi} 无效")).field("field")),
         },
     }
 }
@@ -60,7 +58,9 @@ pub async fn messages_fetch(
 ) -> KmResult<FetchResult> {
     validate_fetch_request(&req)?;
     let session = state.session(&req.connection_id)?;
-    let token = state.jobs.try_insert_fetch(&req.job_id, &req.connection_id)?;
+    let token = state
+        .jobs
+        .try_insert_fetch(&req.job_id, &req.connection_id)?;
 
     let topic = req.topic.clone();
     let partition = req.partition;
@@ -233,10 +233,11 @@ pub async fn message_save(state: State<'_, AppState>, req: SaveRequest) -> KmRes
     let path_for_task = path.clone();
     let bytes_written = tokio::task::spawn_blocking(move || -> KmResult<u64> {
         use std::io::Write;
-        let mut f = std::fs::File::create(&path_for_task)
-            .map_err(|e| file_io_err(&path_for_task, &e))?;
+        let mut f =
+            std::fs::File::create(&path_for_task).map_err(|e| file_io_err(&path_for_task, &e))?;
         for chunk in bytes.chunks(64 * 1024) {
-            f.write_all(chunk).map_err(|e| file_io_err(&path_for_task, &e))?;
+            f.write_all(chunk)
+                .map_err(|e| file_io_err(&path_for_task, &e))?;
         }
         f.flush().map_err(|e| file_io_err(&path_for_task, &e))?;
         Ok(bytes.len() as u64)
@@ -275,7 +276,10 @@ pub async fn messages_sort(state: State<'_, AppState>, req: SortRequest) -> KmRe
     .await
     .map_err(join_err)?;
     let count = out.len() as u32;
-    Ok(SortResult { indices: out, count })
+    Ok(SortResult {
+        indices: out,
+        count,
+    })
 }
 
 struct CountingWriter<W: std::io::Write> {
@@ -308,7 +312,7 @@ fn write_export_inner(
     tmp_path: &str,
     target_path: &str,
 ) -> std::io::Result<u64> {
-    use km_core::rules::export as export;
+    use km_core::rules::export;
     let file = std::fs::File::create(tmp_path)?;
     let mut w = CountingWriter {
         inner: BufWriter::with_capacity(64 * 1024, file),
@@ -389,14 +393,12 @@ pub async fn messages_export(
     indices.sort_unstable();
     indices.dedup();
     if indices.len() as u64 > u64::from(EXPORT_MAX_RECORDS) {
-        return Err(
-            KmError::invalid_input(format!(
-                "单次导出最多 {EXPORT_MAX_RECORDS} 条记录（当前 {} 条）",
-                indices.len()
-            ))
-            .field("indices")
-            .hint("请减少选中条数后分批导出"),
-        );
+        return Err(KmError::invalid_input(format!(
+            "单次导出最多 {EXPORT_MAX_RECORDS} 条记录（当前 {} 条）",
+            indices.len()
+        ))
+        .field("indices")
+        .hint("请减少选中条数后分批导出"));
     }
     let path = req.path.trim().to_string();
     let p = std::path::Path::new(&path);

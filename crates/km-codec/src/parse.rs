@@ -5,7 +5,11 @@ use km_core::model::{BinaryFormat, BinaryInput};
 use km_core::rules::content_type::decode_hex_text;
 
 /// 校验失败不会向 Kafka 发送任何消息（EX-14）。
-pub fn parse_binary_input(input: &BinaryInput, field: &str, label: &str) -> KmResult<Option<Vec<u8>>> {
+pub fn parse_binary_input(
+    input: &BinaryInput,
+    field: &str,
+    label: &str,
+) -> KmResult<Option<Vec<u8>>> {
     if input.is_null {
         return Ok(None);
     }
