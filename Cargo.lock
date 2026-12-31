@@ -1969,6 +1969,7 @@ version = "0.2.0"
 dependencies = [
  "km-core",
  "rdkafka",
+ "serde_json",
  "tokio",
  "tokio-util",
  "uuid",
