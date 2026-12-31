@@ -16,5 +16,8 @@ pub fn parse_binary_input(input: &BinaryInput, field: &str, label: &str) -> KmRe
                 .field(field)
                 .hint("请修正后重试；校验失败不会向 Kafka 发送任何消息")
         }),
+        BinaryFormat::File => Err(KmError::invalid_input(format!("{label}：不支持文件来源"))
+            .field(field)
+            .hint("文件来源仅支持单条模式的 Key / Value；Headers 与批量模式请使用 String 或 Hex")),
     }
 }
