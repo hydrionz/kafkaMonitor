@@ -300,6 +300,7 @@ export function DataView({ tab, active }: ViewProps) {
       setFilterActive(false);
       setFilterError(null);
       lastSeenStale.current = appStore.topicStaleVersion(connId, topic);
+      setStale(false);
       if (old) void ipc.datasetRelease(old).catch(() => undefined);
       loadingRef.current = false;
       jobIdRef.current = null;
@@ -536,66 +537,64 @@ export function DataView({ tab, active }: ViewProps) {
     );
   } else {
     listBody = (
-      <div className="table-scroll">
-        <table className="table msg-table">
-          <thead>
-            <tr>
-              {!isPartition && <th className="col-p">Partition</th>}
-              <th className="col-o">Offset</th>
-              <th className="col-k">Key</th>
-              <th className="col-v">Value</th>
-              <th className="col-t">Timestamp</th>
-              <th className="col-h">Headers</th>
-            </tr>
-          </thead>
-          <tbody>
-            {visibleIndices.map((idx) => {
-              const r = rows[idx];
-              if (!r) return null;
-              const kd = displayPreview(r.key, prefs.keyContentType);
-              const vd = displayPreview(r.value, prefs.valueContentType);
-              const hd = summarizeHeaders(r.headers);
-              const sel = selectedIndex === idx;
-              const kTitle = r.key.isNull ? "null（Key 为空）" : r.key.preview.replace(/\s+/g, " ").slice(0, 400) + (r.key.truncated ? " …（超过 2 KiB 预览上限，已截断）" : "");
-              const vTitle = r.value.isNull ? "null（墓碑消息）" : r.value.preview.replace(/\s+/g, " ").slice(0, 400) + (r.value.truncated ? " …（超过 2 KiB 预览上限，已截断）" : "");
-              return (
-                <tr
-                  key={idx}
-                  className={"msg-row" + (sel ? " selected" : "")}
-                  tabIndex={0}
-                  aria-selected={sel}
-                  onClick={() => void selectRow(idx)}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") {
-                      e.preventDefault();
-                      void selectRow(idx);
-                    }
-                  }}
-                >
-                  {!isPartition && <td className="col-p mono">{r.partition}</td>}
-                  <td className="col-o mono">{r.offset}</td>
-                  <td className={"col-k mono" + (kd.isNull ? " nullcell" : "")}>
-                    <span className={"cell-ell" + (kd.trunc ? " trunc" : "")} title={kTitle}>
-                      {kd.isNull ? <i>null</i> : kd.text}
-                    </span>
-                  </td>
-                  <td className={"col-v mono" + (vd.isNull ? " nullcell" : "")}>
-                    <span className={"cell-ell" + (vd.trunc ? " trunc" : "")} title={vTitle}>
-                      {vd.isNull ? <i>null</i> : vd.text}
-                    </span>
-                  </td>
-                  <td className="col-t mono">{fmtTs(r.timestampMs, tsFormat)}</td>
-                  <td className="col-h">
-                    <span className="cell-ell" title={hd.title}>
-                      {hd.text}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <table className="table msg-table">
+        <thead>
+          <tr>
+            {!isPartition && <th className="col-p">Partition</th>}
+            <th className="col-o">Offset</th>
+            <th className="col-k">Key</th>
+            <th className="col-v">Value</th>
+            <th className="col-t">Timestamp</th>
+            <th className="col-h">Headers</th>
+          </tr>
+        </thead>
+        <tbody>
+          {visibleIndices.map((idx) => {
+            const r = rows[idx];
+            if (!r) return null;
+            const kd = displayPreview(r.key, prefs.keyContentType);
+            const vd = displayPreview(r.value, prefs.valueContentType);
+            const hd = summarizeHeaders(r.headers);
+            const sel = selectedIndex === idx;
+            const kTitle = r.key.isNull ? "null（Key 为空）" : r.key.preview.replace(/\s+/g, " ").slice(0, 400) + (r.key.truncated ? " …（超过 2 KiB 预览上限，已截断）" : "");
+            const vTitle = r.value.isNull ? "null（墓碑消息）" : r.value.preview.replace(/\s+/g, " ").slice(0, 400) + (r.value.truncated ? " …（超过 2 KiB 预览上限，已截断）" : "");
+            return (
+              <tr
+                key={idx}
+                className={"msg-row" + (sel ? " selected" : "")}
+                tabIndex={0}
+                aria-selected={sel}
+                onClick={() => void selectRow(idx)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    void selectRow(idx);
+                  }
+                }}
+              >
+                {!isPartition && <td className="col-p mono">{r.partition}</td>}
+                <td className="col-o mono">{r.offset}</td>
+                <td className={"col-k mono" + (kd.isNull ? " nullcell" : "")}>
+                  <span className={"cell-ell" + (kd.trunc ? " trunc" : "")} title={kTitle}>
+                    {kd.isNull ? <i>null</i> : kd.text}
+                  </span>
+                </td>
+                <td className={"col-v mono" + (vd.isNull ? " nullcell" : "")}>
+                  <span className={"cell-ell" + (vd.trunc ? " trunc" : "")} title={vTitle}>
+                    {vd.isNull ? <i>null</i> : vd.text}
+                  </span>
+                </td>
+                <td className="col-t mono">{fmtTs(r.timestampMs, tsFormat)}</td>
+                <td className="col-h">
+                  <span className="cell-ell" title={hd.title}>
+                    {hd.text}
+                  </span>
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
     );
   }
 
@@ -1006,54 +1005,77 @@ export function DataView({ tab, active }: ViewProps) {
         <div className="dv-hintline">{summaryNode}</div>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 5, flex: "0 0 auto", maxHeight: 120, overflow: "auto" }}>
-        {loading && (
-          <div className="banner info">
-            <span className="dot-pulse" /> 正在拉取消息…（每分区最多 {limit} 条，可点击「取消」中止）{" "}
-            {jobProgress && <span>已完成 {jobProgress.done} / {jobProgress.total}</span>}
-          </div>
-        )}
-        {stale && (
-          <div className="banner info">
-            <Icon name="info" /> 该 Topic 有新发送的消息。发送完成后不自动刷新列表，点击「拉取」或「刷新」查看。
-            <button type="button" className="link-btn" onClick={() => void doFetch()}>
-              重新拉取
-            </button>
-          </div>
-        )}
-        {cancelled && (
-          <div className="banner info">
-            <Icon name="stop" /> 已取消拉取：丢弃本次未完成结果，已保留上一次成功加载的结果。
-          </div>
-        )}
-        {fetchError && (
-          <div className="banner error">
-            <div className="banner-main">
-              <Icon name="warning" /> <b>拉取失败：{fetchError.message}</b>
-              {fetchError.hint && <div className="banner-sub">建议：{fetchError.hint}</div>}
-              {fetchError.raw && <div className="banner-sub mono">原始错误：{fetchError.raw}</div>}
-            </div>
-            <div className="banner-actions">
-              {fetchError.retryable !== false && (
-                <button type="button" className="btn sm" onClick={() => void doFetch()}>
-                  <Icon name="refresh" /> 重试
-                </button>
+      {(loading || stale || cancelled || fetchError || memoryHit) && (
+        <div className="dv-banners">
+          {loading && (
+            <div className="banner info">
+              <span className="dot-pulse" /> 正在拉取消息…（每分区最多 {limit} 条，可点击「取消」中止）{" "}
+              {jobProgress && (
+                <span>
+                  已完成 {jobProgress.done} / {jobProgress.total}
+                </span>
               )}
             </div>
-          </div>
-        )}
-        {memoryHit && (
-          <div className="banner warn sm">
-            <Icon name="warning" /> 已触及每数据集 64 MiB 内存预算，结果可能不完整；请调小条数或缩小读取范围。
-          </div>
-        )}
-        {datasetId &&
-          notices.map((n, i) => (
-            <div key={i} className="banner sm info">
-              <Icon name="info" /> {n.message}
+          )}
+          {stale && (
+            <div className="banner info">
+              <Icon name="info" /> 该 Topic 有新发送的消息。发送完成后不自动刷新列表，点击「拉取」或「刷新」查看。
+              <button type="button" className="link-btn" onClick={() => void doFetch()}>
+                重新拉取
+              </button>
             </div>
-          ))}
-      </div>
+          )}
+          {cancelled && (
+            <div className="banner info">
+              <Icon name="stop" /> 已取消拉取：丢弃本次未完成结果，已保留上一次成功加载的结果。
+            </div>
+          )}
+          {fetchError && (
+            <div className="banner error">
+              <div className="banner-main">
+                <Icon name="warning" /> <b>拉取失败：{fetchError.message}</b>
+                {fetchError.hint && <div className="banner-sub">建议：{fetchError.hint}</div>}
+                {fetchError.raw && <div className="banner-sub mono">原始错误：{fetchError.raw}</div>}
+              </div>
+              <div className="banner-actions">
+                {fetchError.retryable !== false && (
+                  <button type="button" className="btn sm" onClick={() => void doFetch()}>
+                    <Icon name="refresh" /> 重试
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {memoryHit && (
+            <div className="banner warn sm">
+              <Icon name="warning" /> 已触及每数据集 64 MiB 内存预算，结果可能不完整；请调小条数或缩小读取范围。
+            </div>
+          )}
+        </div>
+      )}
+
+      {datasetId && notices.length > 0 && (
+        <div className="dv-notice-bar">
+          <div className="dv-notice-info">
+            <button
+              type="button"
+              className="info-btn"
+              aria-label={"查看拉取提示（" + notices.length + " 条）"}
+              aria-describedby="dv-notice-tip"
+            >
+              <Icon name="info" />
+              {notices.length > 1 && <span className="info-btn-count">{notices.length}</span>}
+            </button>
+            <div className="info-tip" id="dv-notice-tip" role="tooltip">
+              {notices.map((n, i) => (
+                <div key={i} className="info-tip-line">
+                  {n.message}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className={"dv-split" + (splitResizing ? " resizing" : "")} ref={splitRef}>
         <div className="card dv-list" style={{ flex: (1 - detailRatio) * 100 + " 1 0" }}>

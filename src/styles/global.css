@@ -362,13 +362,12 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
 .subtab.active { background: var(--glass-strong); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 0 0 .5px rgba(0, 0, 0, .05); }
 
 .table-wrap { overflow: auto; }
-.table-scroll { overflow: auto; height: 100%; }
 .table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .table th {
   text-align: left; font-weight: 650; font-size: 11.5px; color: var(--text-2);
-  padding: 7px 10px; background: rgba(0, 0, 0, .025);
+  padding: 7px 10px; background: #f5f5f7;
   border-bottom: 1px solid var(--border); white-space: nowrap;
-  position: sticky; top: 0; z-index: 1;
+  position: sticky; top: 0; z-index: 5;
 }
 .table td { padding: 6px 10px; border-bottom: 1px solid rgba(0, 0, 0, .06); vertical-align: middle; }
 .table tbody tr:last-child td { border-bottom: none; }
@@ -406,11 +405,35 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
 .dv-filter-row { padding-top: 2px; }
 .dv-error { color: var(--red); font-size: 12px; background: var(--red-bg); border: 1px solid var(--red-border); padding: 4px 10px; border-radius: 8px; }
 .dv-hintline { font-size: 12px; color: var(--text-2); min-height: 17px; }
-#dv-notices { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; max-height: 120px; overflow: auto; }
+.dv-banners { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; max-height: 120px; overflow: auto; }
+.dv-notice-bar { position: relative; z-index: 30; flex: 0 0 auto; display: flex; align-items: center; }
+.dv-notice-info { position: relative; display: inline-flex; }
+.info-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  height: 24px; min-width: 26px; padding: 0 8px;
+  border-radius: 999px; border: 1px solid var(--accent-border); background: var(--accent-soft); color: var(--accent);
+  cursor: pointer; font-size: 11.5px; font-weight: 600; font-variant-numeric: tabular-nums;
+  transition: background .12s, border-color .12s;
+}
+.info-btn:hover, .info-btn:focus-visible { background: rgba(0, 122, 255, .18); border-color: var(--accent); }
+.info-btn .ico { width: 13px; height: 13px; vertical-align: 0; }
+.info-tip {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 60;
+  min-width: 180px; max-width: 560px; width: max-content;
+  padding: 8px 11px; border-radius: 10px;
+  background: var(--glass-strong); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur);
+  border: 1px solid rgba(0, 0, 0, .08); box-shadow: var(--shadow-lg);
+  color: var(--text); font-size: 12px; line-height: 1.55; white-space: normal;
+  opacity: 0; visibility: hidden; transform: translateY(-4px); pointer-events: none;
+  transition: opacity .12s ease, transform .12s ease, visibility .12s;
+}
+.dv-notice-info:hover .info-tip, .dv-notice-info:focus-within .info-tip { opacity: 1; visibility: visible; transform: translateY(0); }
+.info-tip-line + .info-tip-line { margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(0, 0, 0, .12); }
 .dv-split { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .dv-split.resizing { user-select: none; cursor: row-resize; }
 .dv-list { min-height: 0; overflow: auto; display: flex; flex-direction: column; }
 .dv-list > .empty-state { flex: 1 1 auto; }
+.dv-list > .table { flex: 0 0 auto; }
 .dv-splitter { flex: 0 0 12px; position: relative; cursor: row-resize; touch-action: none; outline: none; }
 .dv-splitter::after {
   content: ""; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
@@ -421,7 +444,7 @@ code { font-family: var(--mono); font-size: 12px; background: var(--panel-3); bo
 .dv-detail { min-height: 0; overflow: auto; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
 .dv-detail .detail-empty { min-height: 64px; padding: 10px; }
 
-.msg-table { table-layout: fixed; width: 100%; min-width: 760px; }
+.msg-table { table-layout: fixed; width: 100%; min-width: 760px; border-collapse: separate; border-spacing: 0; }
 .msg-table th, .msg-table td { padding: 0 8px; height: 28px; line-height: 28px; }
 .msg-table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .msg-table .col-p { width: 66px; }
