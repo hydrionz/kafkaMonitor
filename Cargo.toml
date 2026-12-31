@@ -11,7 +11,7 @@ members = [
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
-license = "MIT"
+license = "Apache-2.0"
 # 下限来自 Tauri 2 依赖图（cargo-platform 0.3.5 要求 rustc >= 1.97）；
 # W0 实际验证工具链为 rustc 1.101.0，CI 用 stable 即可满足。
 rust-version = "1.97"
