@@ -1,7 +1,7 @@
 // P-04 消息数据页（Topic 级 / 分区级统一组件）：读取条、过滤栏、消息列表、详情面板（Key/Value/Headers 查看器）、空/加载/错误/取消态。
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
-import { appStore, useAppState } from "../../app/store";
+import type { PointerEvent as ReactPointerEvent, ReactNode } from "react";
+import { appStore, useAppState, DEFAULT_DETAIL_RATIO } from "../../app/store";
 import { useRefresh, type ViewProps } from "../../app/hooks";
 import { Icon } from "../../app/icons";
 import { EmptyState } from "../../app/ui";
@@ -132,6 +132,69 @@ export function DataView({ tab, active }: ViewProps) {
   const [detail, setDetail] = useState<DetailState | null>(null);
   const detailCache = useRef<Map<string, RenderedField>>(new Map());
   const selectSeq = useRef(0);
+
+  // 列表 / 详情 水平分隔条：比例持久化到 ui_state.detailRatio（双击复位到默认 0.4）
+  const [detailRatio, setDetailRatioLocal] = useState<number>(st.detailRatio);
+  const ratioRef = useRef(detailRatio);
+  const splitRef = useRef<HTMLDivElement>(null);
+  const splitDragRef = useRef<{ startY: number; startH: number; containerH: number } | null>(null);
+  const [splitResizing, setSplitResizing] = useState(false);
+  useEffect(() => {
+    ratioRef.current = st.detailRatio;
+    setDetailRatioLocal(st.detailRatio);
+  }, [st.detailRatio]);
+  const applyRatio = (r: number) => {
+    ratioRef.current = r;
+    setDetailRatioLocal(r);
+  };
+  const onSplitterDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    const split = splitRef.current;
+    if (!split) return;
+    const rect = split.getBoundingClientRect();
+    if (rect.height <= 0) return;
+    e.preventDefault();
+    const detailEl = split.querySelector<HTMLElement>(".dv-detail");
+    try {
+      (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    } catch {
+      /* 指针捕获不可用（如合成事件）时仍由元素上的后续事件继续拖动 */
+    }
+    splitDragRef.current = {
+      startY: e.clientY,
+      startH: detailEl ? detailEl.getBoundingClientRect().height : rect.height * ratioRef.current,
+      containerH: rect.height,
+    };
+    setSplitResizing(true);
+  };
+  const onSplitterMove = (e: ReactPointerEvent<HTMLDivElement>) => {
+    const d = splitDragRef.current;
+    if (!d) return;
+    // 约束：详情区最少约 110px、列表最少约 150px；容器过小时退化为 0.5
+    let minRatio = 110 / d.containerH;
+    let maxRatio = 1 - 150 / d.containerH;
+    if (minRatio > maxRatio) {
+      minRatio = 0.5;
+      maxRatio = 0.5;
+    }
+    const raw = (d.startH + (d.startY - e.clientY)) / d.containerH;
+    applyRatio(Math.min(maxRatio, Math.max(minRatio, Math.round(raw * 1000) / 1000)));
+  };
+  const onSplitterEnd = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (!splitDragRef.current) return;
+    splitDragRef.current = null;
+    setSplitResizing(false);
+    try {
+      (e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId);
+    } catch {
+      /* ignore */
+    }
+    appStore.setDetailRatio(ratioRef.current);
+  };
+  const resetDetailRatio = () => {
+    applyRatio(DEFAULT_DETAIL_RATIO);
+    appStore.setDetailRatio(DEFAULT_DETAIL_RATIO);
+  };
 
   const staleVersion = st.topicStale[connId + "|" + topic] ?? 0;
   const lastSeenStale = useRef(staleVersion);
@@ -992,8 +1055,29 @@ export function DataView({ tab, active }: ViewProps) {
           ))}
       </div>
 
-      <div className="card dv-list">{listBody}</div>
-      <div className="card dv-detail">{detailPanel()}</div>
+      <div className={"dv-split" + (splitResizing ? " resizing" : "")} ref={splitRef}>
+        <div className="card dv-list" style={{ flex: (1 - detailRatio) * 100 + " 1 0" }}>
+          {listBody}
+        </div>
+        <div
+          className="dv-splitter"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-valuemin={10}
+          aria-valuemax={90}
+          aria-valuenow={Math.round(detailRatio * 100)}
+          aria-label="调整消息列表与详情面板高度（双击复位）"
+          title="拖动调整详情面板高度（双击复位）"
+          onPointerDown={onSplitterDown}
+          onPointerMove={onSplitterMove}
+          onPointerUp={onSplitterEnd}
+          onPointerCancel={onSplitterEnd}
+          onDoubleClick={resetDetailRatio}
+        />
+        <div className="card dv-detail" style={{ flex: detailRatio * 100 + " 1 0" }}>
+          {detailPanel()}
+        </div>
+      </div>
     </div>
   );
 }

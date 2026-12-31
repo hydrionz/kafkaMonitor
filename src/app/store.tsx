@@ -116,9 +116,12 @@ export type AppState = {
   topicStale: Record<string, number>;
   refreshTick: number;
   sidebarWidth: number;
+  detailRatio: number;
 };
 
 const DEFAULT_PREFS: TopicPrefs = { keyContentType: "auto", valueContentType: "auto" };
+/** 消息数据页「列表 : 详情」默认比例（详情面板占列表+详情区域的比例）；双击分隔条复位值。 */
+export const DEFAULT_DETAIL_RATIO = 0.4;
 
 function keyFor(spec: TabSpec): string {
   return [spec.connId ?? "-", spec.kind, spec.subject ?? "", spec.partition == null ? "" : spec.partition].join(":");
@@ -149,6 +152,7 @@ class AppStore {
     topicStale: {},
     refreshTick: 0,
     sidebarWidth: 280,
+    detailRatio: DEFAULT_DETAIL_RATIO,
   };
 
   private listeners = new Set<() => void>();
@@ -185,6 +189,8 @@ class AppStore {
         const ui = await ipc.uiStateGet();
         const sw = ui?.sidebarWidth;
         if (typeof sw === "number" && Number.isFinite(sw)) this.setSidebarWidthLive(Math.max(210, Math.min(460, sw)));
+        const dr = ui?.detailRatio;
+        if (typeof dr === "number" && Number.isFinite(dr)) this.state.detailRatio = Math.max(0.2, Math.min(0.8, dr));
       } catch {
         /* ui-state 读取失败：使用默认侧栏宽度 */
       }
@@ -349,12 +355,18 @@ class AppStore {
       await ipc.uiStateSave({
         window: { width: window.innerWidth, height: window.innerHeight, x: null, y: null, maximized: false },
         sidebarWidth: this.state.sidebarWidth,
-        detailRatio: 0.4,
+        detailRatio: this.state.detailRatio,
         columnWidths: {},
       });
     } catch {
       /* ui-state 写入失败不影响使用（非关键路径） */
     }
+  }
+
+  setDetailRatio(ratio: number): void {
+    this.state.detailRatio = Math.max(0.2, Math.min(0.8, Math.round(ratio * 1000) / 1000));
+    this.emit();
+    void this.saveUiState();
   }
 
   // -------------------------------------------------------------------------
