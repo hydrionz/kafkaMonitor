@@ -6,6 +6,7 @@ import { useRefresh, type ViewProps } from "../../app/hooks";
 import { Icon } from "../../app/icons";
 import { EmptyState } from "../../app/ui";
 import { fmtBytes, fmtInt, fmtTs, hexOfText, shorten, toDatetimeLocal, tsTypeLabel, uuid } from "../../app/utils";
+import { pickSaveFile } from "../../app/nativeDialogs";
 import { ipc } from "../../ipc/client";
 import { toKmError } from "../../ipc/client";
 import type {
@@ -678,10 +679,11 @@ export function DataView({ tab, active }: ViewProps) {
     );
   }
 
-  function openSaveDialog(scope: "key" | "value" | "header"): void {
+  const savingRef = useRef(false);
+  async function openSaveDialog(scope: "key" | "value" | "header"): Promise<void> {
     const d = detail;
     const dsId = datasetIdRef.current;
-    if (!d || d.loading || !dsId) return;
+    if (!d || d.loading || !dsId || savingRef.current) return;
     const row = rows[d.index];
     if (!row) return;
     let field: FieldRef;
@@ -702,11 +704,28 @@ export function DataView({ tab, active }: ViewProps) {
       label = "Header「" + (h ? h.key : "") + "」";
       fname = topic + "-" + row.partition + "-" + row.offset + "-header-" + d.headerIndex + ".bin";
     }
-    // message_save 的 path 必须为绝对路径：默认落到应用数据目录（可在对话框内改为任意可写绝对路径）
+    // message_save 的 path 必须为绝对路径：默认落到应用数据目录，原生保存对话框内可改选任意可写位置
     const baseDir = appStore.state.info?.configDir ?? "";
     const sep = baseDir.includes("\\") ? "\\" : "/";
     const defaultPath = baseDir ? baseDir.replace(/[\\/]+$/, "") + sep + fname : fname;
-    appStore.openDialog({ kind: "saveMessage", data: { datasetId: dsId, index: d.index, field, label, defaultPath } });
+    savingRef.current = true;
+    try {
+      const path = await pickSaveFile({
+        title: "保存原始字节 — " + label,
+        defaultPath,
+        filters: [
+          { name: "二进制文件 (*.bin)", extensions: ["bin"] },
+          { name: "所有文件", extensions: ["*"] },
+        ],
+      });
+      if (!path) return; // 取消：不写入、不改状态
+      const res = await ipc.messageSave({ dataset_id: dsId, index: d.index, field, path });
+      appStore.toast("已保存原始字节 " + fmtBytes(res.bytesWritten) + "（" + fmtInt(res.bytesWritten) + " 字节）→ " + res.path, "success");
+    } catch (e) {
+      appStore.toast("保存失败：" + toKmError(e).message, "error");
+    } finally {
+      savingRef.current = false;
+    }
   }
 
   function detailPanel(): ReactNode {

@@ -12,7 +12,6 @@ import type {
   ConnectionDraft,
   ConnectionStatusEvent,
   ConnectionSummary,
-  FieldRef,
   GroupSummary,
   JobProgressEvent,
   KmError,
@@ -59,20 +58,11 @@ export type MenuItem =
 
 export type ToastKind = ToastItem["kind"];
 
-export type SaveMessageRequest = {
-  datasetId: string;
-  index: number;
-  field: FieldRef;
-  label: string;
-  defaultPath: string;
-};
-
 export type DialogState =
   | { kind: "connection"; connId?: string }
   | { kind: "send"; connId: string; topic: string; partition: number | null }
   | { kind: "createTopic"; connId: string }
   | { kind: "settings" }
-  | { kind: "saveMessage"; data: SaveMessageRequest }
   | {
       kind: "confirm";
       title: string;

@@ -4,9 +4,16 @@ import { appStore, useAppState } from "../../app/store";
 import { Icon } from "../../app/icons";
 import { LoadingBlock, Modal } from "../../app/ui";
 import { uuid } from "../../app/utils";
+import { pickOpenFile, type FileFilter } from "../../app/nativeDialogs";
+import { useFileDrop } from "../../app/fileDrop";
 import { ipc } from "../../ipc/client";
 import { toKmError } from "../../ipc/client";
 import type { ConnectionDetail, ConnectionDraft, KmError, SaslMechanism, SecretInput, SecurityProtocol, TestResult } from "../../ipc/client";
+
+const CERT_FILTERS: FileFilter[] = [
+  { name: "证书 / 私钥 (PEM)", extensions: ["pem", "crt", "cer", "key"] },
+  { name: "所有文件", extensions: ["*"] },
+];
 
 type ConnForm = {
   name: string;
@@ -139,6 +146,18 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
     setErrors({});
     setTest({ status: "idle", result: null });
   };
+
+  const pickCert = async (field: "caPath" | "clientCertPath" | "clientKeyPath", title: string) => {
+    try {
+      const p = await pickOpenFile({ title, filters: CERT_FILTERS });
+      if (p) update({ [field]: p }); // 取消（null）：不改动字段
+    } catch (e) {
+      appStore.toast("打开文件对话框失败：" + toKmError(e).message, "error");
+    }
+  };
+  useFileDrop("conn:caPath", (p) => update({ caPath: p }));
+  useFileDrop("conn:clientCertPath", (p) => update({ clientCertPath: p }));
+  useFileDrop("conn:clientKeyPath", (p) => update({ clientKeyPath: p }));
 
   const runTest = async (override?: Partial<ConnForm>) => {
     if (busy) return;
@@ -352,35 +371,53 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
         {isTls && (
           <div className="section">
             <div className="section-title">TLS / SSL（PEM 格式）</div>
-            <label className="field">
+            <div className="field">
               <span className="field-label">CA 证书（信任链，支持自签 CA）</span>
-              <input
-                className="input mono"
-                value={form.caPath}
-                placeholder="C:\certs\ca.pem"
-                onChange={(e) => update({ caPath: e.target.value })}
-              />
-            </label>
+              <div className="input-group" data-file-drop="conn:caPath">
+                <input
+                  className="input mono"
+                  value={form.caPath}
+                  placeholder="C:\certs\ca.pem"
+                  aria-label="CA 证书路径"
+                  onChange={(e) => update({ caPath: e.target.value })}
+                />
+                <button type="button" className="btn" onClick={() => void pickCert("caPath", "选择 CA 证书")}>
+                  浏览…
+                </button>
+              </div>
+            </div>
             <div className="form-grid">
-              <label className="field">
+              <div className="field">
                 <span className="field-label">客户端证书（mTLS，可选）</span>
-                <input
-                  className="input mono"
-                  value={form.clientCertPath}
-                  placeholder="C:\certs\client.pem"
-                  onChange={(e) => update({ clientCertPath: e.target.value })}
-                />
-              </label>
-              <label className="field">
+                <div className="input-group" data-file-drop="conn:clientCertPath">
+                  <input
+                    className="input mono"
+                    value={form.clientCertPath}
+                    placeholder="C:\certs\client.pem"
+                    aria-label="客户端证书路径"
+                    onChange={(e) => update({ clientCertPath: e.target.value })}
+                  />
+                  <button type="button" className="btn" onClick={() => void pickCert("clientCertPath", "选择客户端证书")}>
+                    浏览…
+                  </button>
+                </div>
+              </div>
+              <div className="field">
                 <span className="field-label">私钥（mTLS，可选）</span>
-                <input
-                  className="input mono"
-                  value={form.clientKeyPath}
-                  placeholder="C:\certs\client.key"
-                  onChange={(e) => update({ clientKeyPath: e.target.value })}
-                />
+                <div className="input-group" data-file-drop="conn:clientKeyPath">
+                  <input
+                    className="input mono"
+                    value={form.clientKeyPath}
+                    placeholder="C:\certs\client.key"
+                    aria-label="私钥路径"
+                    onChange={(e) => update({ clientKeyPath: e.target.value })}
+                  />
+                  <button type="button" className="btn" onClick={() => void pickCert("clientKeyPath", "选择私钥文件")}>
+                    浏览…
+                  </button>
+                </div>
                 {errors.clientKeyPath && <span className="err">{errors.clientKeyPath}</span>}
-              </label>
+              </div>
             </div>
             <div className="form-grid">
               <label className="field">
@@ -407,7 +444,9 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
                 <Icon name="warning" /> 不安全 TLS：已关闭主机名校验，该连接在树节点中将持续显示警示标记
               </div>
             )}
-            <span className="hint">双向认证（mTLS）需同时提供客户端证书与私钥；关闭主机名校验需显式勾选。</span>
+            <span className="hint">
+              可点击「浏览…」选择或把证书/私钥文件直接拖入输入框；双向认证（mTLS）需同时提供客户端证书与私钥；关闭主机名校验需显式勾选。
+            </span>
           </div>
         )}
 

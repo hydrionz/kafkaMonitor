@@ -10,13 +10,13 @@ import { BrokersList } from "../features/browser/BrokersList";
 import { TopicProperties } from "../features/browser/TopicProperties";
 import { CreateTopicDialog } from "../features/browser/CreateTopicDialog";
 import { DataView } from "../features/topic-data/DataView";
-import { SaveMessageDialog } from "../features/topic-data/SaveMessageDialog";
 import { GroupsList } from "../features/groups/GroupsList";
 import { GroupDetail } from "../features/groups/GroupDetail";
 import { ConnectionDialog } from "../features/connections/ConnectionDialog";
 import { SendDialog } from "../features/send/SendDialog";
 import { SettingsDialog } from "../features/settings/SettingsDialog";
 import { Modal } from "./ui";
+import { useNativeFileDrop } from "./fileDrop";
 import { ResizeHandles, TopBar, useWindowState } from "./WindowChrome";
 
 function TabContent({ tab, active }: { tab: Tab; active: boolean }) {
@@ -317,8 +317,6 @@ function ModalHost() {
       return <CreateTopicDialog key={d.connId} connId={d.connId} />;
     case "settings":
       return <SettingsDialog key={"settings"} />;
-    case "saveMessage":
-      return <SaveMessageDialog key={d.data.datasetId + "|" + d.data.index + "|" + d.data.label} data={d.data} />;
     case "confirm":
       return <ConfirmDialog key={"confirm"} title={d.title} message={d.message} confirmText={d.confirmText} cancelText={d.cancelText} danger={d.danger} />;
     default:
@@ -329,6 +327,7 @@ function ModalHost() {
 export default function App() {
   const st = useAppState();
   const { maximized } = useWindowState();
+  useNativeFileDrop();
 
   useEffect(() => {
     void appStore.init();

@@ -2,7 +2,7 @@
 // 契约唯一来源：./bindings.ts（由 tauri-specta 生成：cargo test -p kafka-monitor export_typescript_bindings；不要手改）。
 // 本文件仅做薄封装：统一方法命名、可选 secrets → null、返回 null 的命令归一为 void，并重导出生成的 DTO 类型。
 import type { UnlistenFn } from "@tauri-apps/api/event";
-import { commands, events } from "./bindings";
+import { commands, events, tauriEvents } from "./bindings";
 import type {
   AppNotice,
   BatchSendRequest,
@@ -83,6 +83,22 @@ export function onJobProgress(cb: (p: JobProgressEvent) => void): Promise<Unlist
 }
 export function onAppNotice(cb: (p: AppNotice) => void): Promise<UnlistenFn> {
   return events.appNotice.listen((e) => cb(e.payload));
+}
+
+// 原生文件拖拽（Tauri 内置事件 tauri://drag-*，position 为物理像素）
+export type DragPosition = { x: number; y: number };
+export type DragDropPayload = { paths: string[]; position: DragPosition };
+export function onDragEnter(cb: (p: DragDropPayload) => void): Promise<UnlistenFn> {
+  return tauriEvents.dragEnter.listen((e) => cb(e.payload));
+}
+export function onDragOver(cb: (p: { position: DragPosition }) => void): Promise<UnlistenFn> {
+  return tauriEvents.dragOver.listen((e) => cb(e.payload));
+}
+export function onDragDrop(cb: (p: DragDropPayload) => void): Promise<UnlistenFn> {
+  return tauriEvents.dragDrop.listen((e) => cb(e.payload));
+}
+export function onDragLeave(cb: () => void): Promise<UnlistenFn> {
+  return tauriEvents.dragLeave.listen(() => cb());
 }
 
 // 错误模型辅助（KmError 类型来自 bindings.ts）
