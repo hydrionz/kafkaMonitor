@@ -160,7 +160,7 @@ export function GroupsList({ tab, active }: ViewProps) {
           <h1 className="view-title">
             <Icon name="users" /> Consumer Groups
           </h1>
-          <div className="view-sub">连接 {conn?.name ?? connId} · 手动刷新（BR-B03）· 总 Lag = 可计算分区 lag 之和（BR-G05）</div>
+          <div className="view-sub">连接 {conn?.name ?? connId} · 手动刷新 · 总 Lag = 可计算分区 lag 之和</div>
         </div>
         <div className="view-actions">
           <button type="button" className="btn" onClick={() => void load(true)}>

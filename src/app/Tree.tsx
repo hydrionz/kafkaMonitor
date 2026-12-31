@@ -134,7 +134,7 @@ export function Tree() {
           <span className="tree-label">{c.name}</span>
           {c.securityProtocol !== "PLAINTEXT" && <span className="mini-badge">{c.securityProtocol}</span>}
           {insecure && (
-            <span className="warn-badge" title="不安全 TLS：已关闭主机名校验（BR-C05）">
+            <span className="warn-badge" title="不安全 TLS：已关闭主机名校验">
               <Icon name="warning" />
             </span>
           )}
@@ -197,7 +197,7 @@ export function Tree() {
                 {groupsFolder(c)}
               </>
             )}
-            {stt.status === "disconnected" && <div className="tree-note">点击「连接」以浏览集群资源（默认不自动重连，BR-C10）</div>}
+            {stt.status === "disconnected" && <div className="tree-note">点击「连接」以浏览集群资源（默认不自动重连）</div>}
           </div>
         )}
       </Fragment>

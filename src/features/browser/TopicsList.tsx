@@ -95,7 +95,7 @@ export function TopicsList({ tab, active }: ViewProps) {
           <label className="chk">
             <input type="checkbox" checked={showInternal} onChange={(e) => void onToggleInternal(e.target.checked)} /> 显示内部 Topic
           </label>
-          <span className="muted">内部 Topic 默认隐藏（BR-B02）</span>
+          <span className="muted">内部 Topic 默认隐藏</span>
           <span className="dv-spacer" />
           <span className="dv-count">{all ? "显示 " + rows.length + " / " + visibleAll.length + " 个（含内部共 " + all.length + " 个）" : ""}</span>
         </div>

@@ -128,13 +128,13 @@ export function TopicProperties({ tab, active }: ViewProps) {
       <div className="card prop-card">
         <div className="card-head">
           <h3 className="card-title">
-            Partitions <span className="badge gray">BROWSE-05</span>
+            Partitions
           </h3>
           <span className="muted">
             共 {parts.length} 个分区 · 约 {total.toString()} 条 · 单击行打开该分区 Data 页
           </span>
         </div>
-        <p className="hint">「约消息数」= End − Start（含控制记录 / 空洞的近似值，BR-B04）；大小不可得时显示 &quot;-&quot;（A6）。</p>
+        <p className="hint">「约消息数」= End − Start（含控制记录 / 空洞的近似值）；大小不可得时显示 &quot;-&quot;。</p>
         <div className="table-wrap">
           <table className="table clickable-rows">
             <thead>
@@ -206,7 +206,7 @@ export function TopicProperties({ tab, active }: ViewProps) {
         </div>
         <div className="card prop-card">
           <h3 className="card-title">
-            内容类型（本地设置）<span className="badge gray">TOPIC-05 · P0</span>
+            内容类型（本地设置）
           </h3>
           <div className="form-row">
             <label className="field-inline">
@@ -235,8 +235,8 @@ export function TopicProperties({ tab, active }: ViewProps) {
             {dirty ? <span className="dirty-dot">未保存</span> : <span className="muted">已与本地偏好一致</span>}
           </div>
           <p className="hint">
-            仅本地保存（topic-prefs.json），不修改 Broker 端 Topic 配置；按「连接 + Topic」维度持久化（BR-T05 / TOPIC-05）。设置后 Data
-            页列表预览与详情默认格式随之变化；Schema 格式（P1）需关联 Schema Registry 后可用（BR-R04）。
+            仅本地保存（topic-prefs.json），不修改 Broker 端 Topic 配置；按「连接 + Topic」维度持久化。设置后 Data
+            页列表预览与详情默认格式随之变化；Schema 格式需关联 Schema Registry 后可用。
           </p>
         </div>
         <div className="card prop-card">
@@ -275,7 +275,7 @@ export function TopicProperties({ tab, active }: ViewProps) {
             <button type="button" className="btn" onClick={() => void load(true)}>
               <Icon name="refresh" /> 刷新
             </button>
-            <span className="muted">Delete Records、删除 Topic 属于 P1 功能，本 MVP 不提供入口（02 §5.1）；Edit Topic 配置 / 增加分区为 P2。</span>
+            <span className="muted">Delete Records、删除 Topic 暂未提供入口；修改 Topic 配置、增加分区也不在当前版本范围内。</span>
           </div>
         </div>
       </>

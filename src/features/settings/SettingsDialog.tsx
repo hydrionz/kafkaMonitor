@@ -156,13 +156,13 @@ export function SettingsDialog() {
                   <label className="field">
                     <span className="field-label">默认拉取条数</span>
                     <input className="input" type="number" min={1} max={1000} value={fetchN} onChange={(e) => setFetchN(e.target.value)} />
-                    <span className="hint">每分区最多 N 条，范围 1–1000（BR-M01）</span>
+                    <span className="hint">每分区最多 N 条，范围 1–1000</span>
                     {errors.defaultFetchCount && <span className="err">{errors.defaultFetchCount}</span>}
                   </label>
                   <label className="field">
                     <span className="field-label">单条详情显示上限（MiB）</span>
                     <input className="input" type="number" min={1} max={16} step={1} value={limitMiB} onChange={(e) => setLimitMiB(e.target.value)} />
-                    <span className="hint">范围 1–16 MiB；超过则截断显示并提示，保存原始字节不受限（BR-M09）</span>
+                    <span className="hint">范围 1–16 MiB；超过则截断显示并提示，保存原始字节不受限</span>
                     {errors.detailRenderLimitBytes && <span className="err">{errors.detailRenderLimitBytes}</span>}
                   </label>
                 </div>
@@ -184,7 +184,7 @@ export function SettingsDialog() {
                   <div className="field">
                     <span className="field-label">浏览</span>
                     <label className="chk">
-                      <input type="checkbox" checked={showInternal} onChange={(e) => setShowInternal(e.target.checked)} /> 显示内部 Topic（__consumer_offsets 等，BR-B02）
+                      <input type="checkbox" checked={showInternal} onChange={(e) => setShowInternal(e.target.checked)} /> 显示内部 Topic（__consumer_offsets 等）
                     </label>
                     <span className="hint">与 Topics 列表页开关双向同步；内部 Topic 名称以 __ 开头</span>
                   </div>
@@ -202,17 +202,17 @@ export function SettingsDialog() {
                   <label className="field">
                     <span className="field-label">连接超时（秒）</span>
                     <input className="input" type="number" min={1} max={60} value={cTimeoutSec} onChange={(e) => setCTimeoutSec(e.target.value)} />
-                    <span className="hint">Test 与正式连接共用（BR-C06），默认 10 s</span>
+                    <span className="hint">Test 与正式连接共用，默认 10 s</span>
                     {errors.connectTimeoutMs && <span className="err">{errors.connectTimeoutMs}</span>}
                   </label>
                   <label className="field">
                     <span className="field-label">发送超时（秒）</span>
                     <input className="input" type="number" min={1} max={120} value={sTimeoutSec} onChange={(e) => setSTimeoutSec(e.target.value)} />
-                    <span className="hint">默认 30 s（BR-S05）</span>
+                    <span className="hint">默认 30 s</span>
                     {errors.sendTimeoutMs && <span className="err">{errors.sendTimeoutMs}</span>}
                   </label>
                 </div>
-                <p className="hint">超时修改在下次连接 / 发送时生效；凭据仅存放于操作系统凭据库（BR-C07 / BR-C08）。</p>
+                <p className="hint">超时修改在下次连接 / 发送时生效；凭据仅存放于操作系统凭据库。</p>
               </div>
             </>
           )}
@@ -229,15 +229,15 @@ export function SettingsDialog() {
                       <option value="info">info（默认）</option>
                       <option value="debug">debug</option>
                     </select>
-                    <span className="hint">本地滚动日志；敏感字段脱敏，不记录消息内容（PLAT-05 / NFR-SEC-01）</span>
+                    <span className="hint">本地滚动日志；敏感字段脱敏，不记录消息内容</span>
                   </label>
                   <label className="field">
                     <span className="field-label">界面语言</span>
                     <select className="select" disabled>
                       <option>简体中文（默认）</option>
-                      <option>English（P2 预留）</option>
+                      <option>English（暂未提供）</option>
                     </select>
-                    <span className="hint">PLAT-02：MVP 仅简体中文；英文为 P2</span>
+                    <span className="hint">当前版本仅提供简体中文界面</span>
                   </label>
                 </div>
               </div>
@@ -270,7 +270,7 @@ export function SettingsDialog() {
                   </div>
                   <div>
                     <span className="k">凭据存储</span>
-                    <span className="v">操作系统凭据库（不可用时降级为每次连接输入，不落明文，BR-C08）</span>
+                    <span className="v">操作系统凭据库（不可用时降级为每次连接输入，不落明文）</span>
                   </div>
                   <div>
                     <span className="k">隐私</span>

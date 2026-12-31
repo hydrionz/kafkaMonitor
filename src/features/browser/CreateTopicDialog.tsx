@@ -11,8 +11,8 @@ function nameCheck(name: string): { err: string; warn: string } {
   if (!name) return { err: "请输入 Topic 名称", warn: "" };
   if (name.length > 249) return { err: "Topic 名称过长（" + name.length + " > 249）", warn: "" };
   if (name === "." || name === "..") return { err: "Topic 名称不能为 . 或 ..", warn: "" };
-  if (!/^[a-zA-Z0-9._-]+$/.test(name)) return { err: "Topic 名称含非法字符：仅允许 a-zA-Z0-9._-（BR-T01）", warn: "" };
-  const warn = name.indexOf(".") >= 0 && name.indexOf("_") >= 0 ? "名称同时包含 . 与 _，可能与内部指标命名冲突（BR-T01 警告）" : "";
+  if (!/^[a-zA-Z0-9._-]+$/.test(name)) return { err: "Topic 名称含非法字符：仅允许 a-zA-Z0-9._-", warn: "" };
+  const warn = name.indexOf(".") >= 0 && name.indexOf("_") >= 0 ? "名称同时包含 . 与 _，可能与内部指标命名冲突" : "";
   return { err: "", warn };
 }
 
@@ -153,7 +153,7 @@ export function CreateTopicDialog({ connId }: { connId: string }) {
               value={partitions}
               onChange={(e) => setPartitions(e.target.value)}
             />
-            <span className="hint">≥1 的整数（默认 1，BR-T02）</span>
+            <span className="hint">≥1 的整数（默认 1）</span>
             {partsErr && <span className="err">{partsErr}</span>}
           </label>
           <label className="field">
@@ -172,7 +172,7 @@ export function CreateTopicDialog({ connId }: { connId: string }) {
                 setRf(e.target.value);
               }}
             />
-            <span className="hint">范围 1–{brokerCount}（可用 Broker 数：{brokerCount}，BR-T02）</span>
+            <span className="hint">范围 1–{brokerCount}（可用 Broker 数：{brokerCount}）</span>
             {rfErr && <span className="err">{rfErr}</span>}
           </label>
         </div>
@@ -221,7 +221,7 @@ export function CreateTopicDialog({ connId }: { connId: string }) {
             <Icon name="plus" /> 添加配置项
           </button>
           <div className="field-msg warn">
-            {dups.length ? "配置项「" + dups.join("、") + "」重复，将以后者为准（覆盖，BR-T02）" : ""}
+            {dups.length ? "配置项「" + dups.join("、") + "」重复，将以后者为准（覆盖）" : ""}
           </div>
         </div>
         {serverError && (

@@ -227,12 +227,12 @@ export function DataView({ tab, active }: ViewProps) {
     setInputError(null);
     const limitNum = Number(limit);
     if (!Number.isInteger(limitNum) || limitNum < 1 || limitNum > 1000) {
-      setInputError("条数必须为 1–1000 的整数（BR-M01）");
+      setInputError("条数必须为 1–1000 的整数");
       return false;
     }
     const partCount = isPartition ? 1 : topicSummary?.partitionCount ?? partitionsMeta?.length ?? 1;
     if (!isPartition && partCount * limitNum > 10000) {
-      setInputError("分区数 × 条数 = " + partCount * limitNum + "，超过 10,000 上限：请调小条数（当前分区数 " + partCount + "，BR-M01）");
+      setInputError("分区数 × 条数 = " + partCount * limitNum + "，超过 10,000 上限：请调小条数（当前分区数 " + partCount + "）");
       return false;
     }
     let start: FetchStart;
@@ -240,7 +240,7 @@ export function DataView({ tab, active }: ViewProps) {
     else if (position === "newest") start = { kind: "newest" };
     else if (position === "from_offset") {
       if (!isPartition) {
-        setInputError("From Offset 仅在分区级可用（BR-M02）");
+        setInputError("From Offset 仅在分区级可用");
         return false;
       }
       const t = offsetText.trim();
@@ -261,7 +261,7 @@ export function DataView({ tab, active }: ViewProps) {
       setFetchError({
         code: "broker_unavailable",
         message: "连接已断开，无法拉取消息",
-        hint: "请先在左侧 Clusters 树中重新连接「" + connName + "」后重试（EX-07）",
+        hint: "请先在左侧 Clusters 树中重新连接「" + connName + "」后重试",
         retryable: true,
       });
       return false;
@@ -510,7 +510,7 @@ export function DataView({ tab, active }: ViewProps) {
 
   let listBody: ReactNode;
   if (loading && !datasetId) {
-    listBody = <EmptyState icon="refresh" spin title="正在拉取消息…" desc={"每分区最多 " + limit + " 条 · 可点击「取消」中止（BR-M10）"} />;
+    listBody = <EmptyState icon="refresh" spin title="正在拉取消息…" desc={"每分区最多 " + limit + " 条 · 可点击「取消」中止"} />;
   } else if (!datasetId) {
     listBody = (
       <EmptyState
@@ -520,7 +520,7 @@ export function DataView({ tab, active }: ViewProps) {
           "选择读取位置与条数后点击「拉取」。" +
           (isPartition
             ? "分区级支持 Oldest / Newest / From Offset / From Timestamp / To Timestamp。"
-            : "主题级读取每个分区最多 N 条后按时间升序合并（BR-M02 / BR-M03）；From Offset 仅分区级可用。")
+            : "主题级读取每个分区最多 N 条后按时间升序合并；From Offset 仅分区级可用。")
         }
       />
     );
@@ -653,7 +653,7 @@ export function DataView({ tab, active }: ViewProps) {
           <span className="seg" role="group" aria-label={o.label + " 显示格式"}>
             {RENDER_FORMATS.map(([fmt, lb]) => {
               const disabled = state.loading || (fmt === "json" && !caps.json) || (fmt === "xml" && !caps.xml);
-              const tip = disabled && !state.loading ? "内容不是合法 " + fmt.toUpperCase() + "，不可美化（BR-M07）" : "切换到 " + lb + " 显示";
+              const tip = disabled && !state.loading ? "内容不是合法 " + fmt.toUpperCase() + "，不可美化" : "切换到 " + lb + " 显示";
               return (
                 <button
                   key={fmt}
@@ -773,7 +773,7 @@ export function DataView({ tab, active }: ViewProps) {
         </div>
         <div className="viewer-grid">
           <div className="viewer">{viewer({ scope: "key", label: "Key", state: d.key, isNull: row.key.isNull, nullHint: "空值（key 为 null，无字节内容）" })}</div>
-          <div className="viewer">{viewer({ scope: "value", label: "Value", state: d.value, isNull: row.value.isNull, nullHint: "墓碑消息：value 为 null，无字节内容（BR-M04）" })}</div>
+          <div className="viewer">{viewer({ scope: "value", label: "Value", state: d.value, isNull: row.value.isNull, nullHint: "墓碑消息：value 为 null，无字节内容" })}</div>
         </div>
         <div className="headers-sec">
           <div className="headers-head">
@@ -830,7 +830,7 @@ export function DataView({ tab, active }: ViewProps) {
   ) : fetchInfo && datasetId ? (
     <>
       {fetchInfo.count} 条（每分区最多 {fetchInfo.limit} 条）· 耗时 {fetchInfo.elapsedMs} ms · 数据集 <span className="mono">{fetchInfo.datasetId}</span>
-      {filterActive && matched ? " · 过滤命中 " + fmtInt(matched.length) + " 条（客户端过滤，不重新请求 Kafka，BR-M05）" : ""}
+      {filterActive && matched ? " · 过滤命中 " + fmtInt(matched.length) + " 条（客户端过滤，不重新请求 Kafka）" : ""}
     </>
   ) : (
     <span className="muted">尚未拉取 — 选择读取位置与条数后点击「拉取」</span>
@@ -1015,7 +1015,7 @@ export function DataView({ tab, active }: ViewProps) {
         )}
         {stale && (
           <div className="banner info">
-            <Icon name="info" /> 该 Topic 有新发送的消息。发送完成后不自动刷新列表（BR-S07），点击「拉取」或「刷新」查看。
+            <Icon name="info" /> 该 Topic 有新发送的消息。发送完成后不自动刷新列表，点击「拉取」或「刷新」查看。
             <button type="button" className="link-btn" onClick={() => void doFetch()}>
               重新拉取
             </button>
@@ -1023,7 +1023,7 @@ export function DataView({ tab, active }: ViewProps) {
         )}
         {cancelled && (
           <div className="banner info">
-            <Icon name="stop" /> 已取消拉取：丢弃本次未完成结果，已保留上一次成功加载的结果（BR-M10）。
+            <Icon name="stop" /> 已取消拉取：丢弃本次未完成结果，已保留上一次成功加载的结果。
           </div>
         )}
         {fetchError && (
@@ -1044,7 +1044,7 @@ export function DataView({ tab, active }: ViewProps) {
         )}
         {memoryHit && (
           <div className="banner warn sm">
-            <Icon name="warning" /> 已触及每数据集 64 MiB 内存预算，结果可能不完整（A5 / EX-26）；请调小条数或缩小读取范围。
+            <Icon name="warning" /> 已触及每数据集 64 MiB 内存预算，结果可能不完整；请调小条数或缩小读取范围。
           </div>
         )}
         {datasetId &&

@@ -138,7 +138,7 @@ export function GroupDetail({ tab, active }: ViewProps) {
             <Icon name="users" />
           </div>
           <div className="empty-title">该消费组当前没有活跃成员</div>
-          <div className="empty-desc">消费组状态为 {d.summary.state}；空组（无活跃成员但有提交）仍会展示分区位点（BR-G04）。</div>
+          <div className="empty-desc">消费组状态为 {d.summary.state}；空组（无活跃成员但有提交）仍会展示分区位点。</div>
         </div>
       );
     } else if (!d.offsets.length) {
@@ -202,7 +202,7 @@ export function GroupDetail({ tab, active }: ViewProps) {
         ))}
         {warnParts.length > 0 && (
           <div className="banner warn sm">
-            <Icon name="info" /> {warnParts.join("；")} — 以上分区不计入总 Lag（BR-G02 / BR-G03）。
+            <Icon name="info" /> {warnParts.join("；")} — 以上分区不计入总 Lag。
           </div>
         )}
         <div className="subtabs" role="tablist">
@@ -235,7 +235,7 @@ export function GroupDetail({ tab, active }: ViewProps) {
           <h1 className="view-title">
             <Icon name="users" /> <span className="mono">{groupId}</span> {titleBadges}
           </h1>
-          <div className="view-sub">Consumer Group · 连接 {appStore.connName(connId)} · Lag = log end offset − committed offset（BR-G01）</div>
+          <div className="view-sub">Consumer Group · 连接 {appStore.connName(connId)} · Lag = log end offset − committed offset</div>
         </div>
         <div className="view-actions">
           <button type="button" className="btn" disabled={loading} onClick={() => void load()}>

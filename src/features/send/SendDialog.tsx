@@ -101,7 +101,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
 
   const close = () => {
     if (sendingRef.current) {
-      appStore.toast("发送进行中，请稍候再关闭（EX-24）", "warn");
+      appStore.toast("发送进行中，请稍候再关闭", "warn");
       return;
     }
     const jid = jobIdRef.current;
@@ -221,7 +221,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
             <div>
               <Icon name="check" /> <b>发送成功</b> · 分区 <b>{res.partition}</b> · Offset <span className="mono">{res.offset}</span> ·{" "}
               {res.timestampMs != null ? new Date(res.timestampMs).toLocaleString("zh-CN", { hour12: false }) : "-"}
-              <div className="result-sub">发送完成后消息列表不会自动刷新（BR-S07）；可回到 Data 页点击「拉取」核对。</div>
+              <div className="result-sub">发送完成后消息列表不会自动刷新；可回到 Data 页点击「拉取」核对。</div>
             </div>
           </div>
         );
@@ -279,7 +279,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
           )}
           {res.failed.length > 0 && (
             <>
-              <div className="result-sub">失败项：行号 / 错误码 / 原因 · 可点击「重试失败项」仅重发失败行（SEND-06 / EX-15）</div>
+              <div className="result-sub">失败项：行号 / 错误码 / 原因 · 可点击「重试失败项」仅重发失败行</div>
               <table className="table fail-table">
                 <thead>
                   <tr>
@@ -303,7 +303,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
               </table>
             </>
           )}
-          {settled && <div className="result-sub">全部发送成功；发送完成后消息列表不会自动刷新（BR-S07）。</div>}
+          {settled && <div className="result-sub">全部发送成功；发送完成后消息列表不会自动刷新。</div>}
           {!settled && !retryable && result.retried && (
             <div className="result-sub">剩余失败项为不可重试错误（如 message_too_large），请修正内容后重新发送。</div>
           )}
@@ -376,8 +376,8 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
         </div>
         <div className="hint send-target-hint">
           {fixed
-            ? "从分区节点发起：固定发往该分区，忽略 Key 哈希（BR-S04）。"
-            : "从 Topic / Data 页发起：默认按分区器路由；可显式选择分区（显式分区优先，BR-S04）。"}
+            ? "从分区节点发起：固定发往该分区，忽略 Key 哈希。"
+            : "从 Topic / Data 页发起：默认按分区器路由；可显式选择分区（显式分区优先）。"}
         </div>
 
         {mode === "single" ? (
@@ -445,7 +445,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
                 rows={4}
                 value={single.valueText}
                 disabled={single.valueNull}
-                placeholder="Value：留空 = 空字节串（0 字节）；勾选 Null 发送 null（墓碑消息，BR-S01 / BR-S02）"
+                placeholder="Value：留空 = 空字节串（0 字节）；勾选 Null 发送 null（墓碑消息）"
                 onChange={(e) => patchSingle({ valueText: e.target.value })}
               />
               {valueErr && <span className="err">{valueErr}</span>}
@@ -582,7 +582,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
               {batchVal && !batchVal.ok && (
                 <>
                   <div className="fail-text">
-                    <Icon name="warning" /> 校验未通过（{batchVal.errors.length} 处错误）— 任一行失败将整体不发送并指出行号（BR-S03 / EX-14）
+                    <Icon name="warning" /> 校验未通过（{batchVal.errors.length} 处错误）— 任一行失败将整体不发送并指出行号
                   </div>
                   <ul className="err-list">
                     {batchVal.errors.slice(0, 5).map((er, i) => (
@@ -598,7 +598,7 @@ export function SendDialog({ connId, topic, partition }: { connId: string; topic
 
         {resultNode}
         <div className="send-footnote">
-          可靠性默认值：acks=all · 幂等生产者启用 · 发送超时 30s（可配）· 发送完成后不自动刷新列表 · 关闭对话框即丢弃输入与发送上下文（BR-S05 / BR-S07 / BR-S08）
+          可靠性默认值：acks=all · 幂等生产者启用 · 发送超时 30s（可配）· 发送完成后不自动刷新列表 · 关闭对话框即丢弃输入与发送上下文
         </div>
       </div>
     </Modal>

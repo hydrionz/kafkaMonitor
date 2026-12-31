@@ -176,7 +176,7 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
     if (test.status === "idle") {
       return (
         <span className="muted">
-          测试结果：尚未测试 — 点击「测试连接」验证连通性与认证（与正式连接使用同一连接参数，超时 {timeoutSec}s，BR-C06）
+          测试结果：尚未测试 — 点击「测试连接」验证连通性与认证（与正式连接使用同一连接参数，超时 {timeoutSec}s）
         </span>
       );
     }
@@ -283,7 +283,7 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
             onChange={(e) => update({ bootstrapServers: e.target.value })}
           />
           {errors.bootstrapServers && <span className="err">{errors.bootstrapServers}</span>}
-          <span className="hint">host:port，逗号分隔，端口必填（IPv6 如 [::1]:9092）；Kafka 版本自动（ApiVersions 协商，支持 0.11+，02 A1）</span>
+          <span className="hint">host:port，逗号分隔，端口必填（IPv6 如 [::1]:9092）；Kafka 版本自动（ApiVersions 协商，支持 0.11+）</span>
         </label>
         <label className="field">
           <span className="field-label">安全协议</span>
@@ -298,7 +298,7 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
             <option value="SASL_PLAINTEXT">SASL_PLAINTEXT</option>
             <option value="SASL_SSL">SASL_SSL</option>
           </select>
-          <span className="hint">按协议显示对应配置区（BR-C04）：PLAINTEXT 无认证；SSL 仅 TLS；SASL_PLAINTEXT / SASL_SSL 需 SASL 机制</span>
+          <span className="hint">按协议显示对应配置区：PLAINTEXT 无认证；SSL 仅 TLS；SASL_PLAINTEXT / SASL_SSL 需 SASL 机制</span>
         </label>
 
         {isSasl && (
@@ -343,15 +343,15 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
               </label>
             </div>
             <span className="hint">
-              密码仅写入操作系统凭据库（Windows Credential Manager / macOS Keychain / Linux Secret Service），配置文件与日志不落明文（BR-C07 / CONN-12）；
-              凭据库不可用时降级为每次连接输入，禁止明文落盘（BR-C08）。GSSAPI / Kerberos 为 P1，本 MVP 不提供。
+              密码仅写入操作系统凭据库（Windows Credential Manager / macOS Keychain / Linux Secret Service），配置文件与日志不落明文；
+              凭据库不可用时降级为每次连接输入，禁止明文落盘。GSSAPI / Kerberos 认证暂不支持。
             </span>
           </div>
         )}
 
         {isTls && (
           <div className="section">
-            <div className="section-title">TLS / SSL（PEM 格式，02 A2）</div>
+            <div className="section-title">TLS / SSL（PEM 格式）</div>
             <label className="field">
               <span className="field-label">CA 证书（信任链，支持自签 CA）</span>
               <input
@@ -404,16 +404,16 @@ function ConnectionForm(props: { connId?: string; detail: ConnectionDetail | nul
             </div>
             {!form.verifyHostname && (
               <div className="banner warn sm">
-                <Icon name="warning" /> 不安全 TLS：已关闭主机名校验，该连接在树节点中将持续显示警示标记（BR-C05 / EX-04）
+                <Icon name="warning" /> 不安全 TLS：已关闭主机名校验，该连接在树节点中将持续显示警示标记
               </div>
             )}
-            <span className="hint">双向认证（mTLS）需同时提供客户端证书与私钥（BR-C04）；关闭主机名校验需显式勾选。</span>
+            <span className="hint">双向认证（mTLS）需同时提供客户端证书与私钥；关闭主机名校验需显式勾选。</span>
           </div>
         )}
 
-        <div className="p1-row" title="高级客户端属性（如 request.timeout.ms、fetch.max.bytes）为 P1 能力">
-          <Icon name="lock" /> <span>高级客户端属性（P1，置灰）</span>
-          <input className="input" disabled placeholder="P1 版本提供" />
+        <div className="p1-row" title="高级客户端属性（如 request.timeout.ms、fetch.max.bytes）暂未开放">
+          <Icon name="lock" /> <span>高级客户端属性（暂未开放）</span>
+          <input className="input" disabled placeholder="暂未开放" />
         </div>
 
         <div className={"test-box " + test.status}>{testBox}</div>

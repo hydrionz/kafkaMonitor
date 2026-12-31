@@ -39,7 +39,7 @@ export function BrokersList({ tab, active }: ViewProps) {
             <Icon name="server" /> Brokers
           </h1>
           <div className="view-sub">
-            连接 {conn?.name ?? connId} · 手动刷新（BR-B03）· Rack 不可得时显示 &quot;-&quot;（A6）
+            连接 {conn?.name ?? connId} · 手动刷新 · Rack 不可得时显示 &quot;-&quot;
           </div>
         </div>
         <div className="view-actions">
